@@ -43,15 +43,15 @@ enum NanoMuseHands {
         guard let url = URL(string: endpoint + path) else {
             throw HandsError(message: "Invalid runner address: " + endpoint)
         }
-        var request = URLRequest(url: url)
-        request.httpMethod = method
-        request.timeoutInterval = 15
+        var urlRequest = URLRequest(url: url)
+        urlRequest.httpMethod = method
+        urlRequest.timeoutInterval = 15
         if let body {
-            request.httpBody = body
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            urlRequest.httpBody = body
+            urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await URLSession.shared.data(for: urlRequest)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status == 404, retry, path.hasPrefix("/session/") {
                 try await ensureSession(force: true)
@@ -214,7 +214,7 @@ extension NanoMuseHands {
             return header + "\n" + lines.joined(separator: "\n")
                 + "\nTap by number with hands_do(tap: n), or give [x, y]. Coordinates are points in the screen."
         } catch {
-            return "Hands look failed: " + (error as? HandsError)?.message ?? error.localizedDescription
+            return "Hands look failed: " + ((error as? HandsError)?.message ?? error.localizedDescription)
         }
     }
 
@@ -257,7 +257,7 @@ extension NanoMuseHands {
             }
             return "Hands did: " + actions.joined(separator: "; ") + ". Call hands_look to see the result."
         } catch {
-            return "Hands action failed: " + (error as? HandsError)?.message ?? error.localizedDescription
+            return "Hands action failed: " + ((error as? HandsError)?.message ?? error.localizedDescription)
         }
     }
 }
@@ -339,12 +339,15 @@ extension NanoMuseHands {
 
     private static func screenSize(session: String) async throws -> (width: Double, height: Double) {
         let data = try await request("GET", session + "/window/size")
+        // WDA reports points in its own coordinate space; fall back to a common logical
+        // size without touching UIScreen.main, which is main-actor isolated.
+        let fallback = (width: 390.0, height: 844.0)
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return (UIScreen.main.bounds.width, UIScreen.main.bounds.height)
+            return fallback
         }
         let value = object["value"] as? [String: Any] ?? object
-        let width = value["width"] as? Double ?? (value["width"] as? Int).map(Double.init) ?? UIScreen.main.bounds.width
-        let height = value["height"] as? Double ?? (value["height"] as? Int).map(Double.init) ?? UIScreen.main.bounds.height
+        let width = value["width"] as? Double ?? (value["width"] as? Int).map(Double.init) ?? fallback.width
+        let height = value["height"] as? Double ?? (value["height"] as? Int).map(Double.init) ?? fallback.height
         return (width, height)
     }
 
@@ -358,7 +361,7 @@ extension NanoMuseHands {
             await closeSession()
             return result
         } catch {
-            return "Runner not reachable: " + (error as? HandsError)?.message ?? error.localizedDescription
+            return "Runner not reachable: " + ((error as? HandsError)?.message ?? error.localizedDescription)
         }
     }
 }

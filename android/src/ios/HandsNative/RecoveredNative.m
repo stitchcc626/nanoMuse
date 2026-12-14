@@ -325,12 +325,44 @@ static NSArray<NSString *> *SRSelectorsWith(Class cls, NSString *part) {
     [_lifecycleLock unlock];
     return value;
 }
+- (void)linkDeveloperLibrariesForRpath {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        // iOS 27's XCTestCore names @rpath/lib_TestingInterop.dylib, and dyld's @rpath candidates
+        // (the app's Frameworks folder, /usr/lib/swift) do not include the image's
+        // /System/Developer/usr/lib; loading the file by its full path first does not satisfy that
+        // dependency. Link the image's libraries and frameworks into the app's Frameworks folder
+        // so the @rpath lookup finds them.
+        NSFileManager *fm = NSFileManager.defaultManager;
+        NSString *frameworks = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks"];
+        if (![fm createDirectoryAtPath:frameworks withIntermediateDirectories:YES attributes:nil error:NULL]) return;
+        NSMutableArray<NSString *> *sources = [NSMutableArray array];
+        NSString *libDir = @"/System/Developer/usr/lib";
+        for (NSString *name in [fm contentsOfDirectoryAtPath:libDir error:NULL] ?: @[]) {
+            if ([name hasSuffix:@".dylib"]) [sources addObject:[libDir stringByAppendingPathComponent:name]];
+        }
+        for (NSString *dir in @[@"/System/Developer/Library/PrivateFrameworks", @"/System/Developer/Library/Frameworks"]) {
+            for (NSString *name in [fm contentsOfDirectoryAtPath:dir error:NULL] ?: @[]) {
+                if ([name hasSuffix:@".framework"]) [sources addObject:[dir stringByAppendingPathComponent:name]];
+            }
+        }
+        for (NSString *source in sources) {
+            NSString *target = [frameworks stringByAppendingPathComponent:source.lastPathComponent];
+            if ([fm fileExistsAtPath:target]) continue;
+            if (symlink(source.UTF8String, target.UTF8String) == 0) continue;
+            if (![source.pathExtension isEqualToString:@"framework"] && ![fm copyItemAtPath:source toPath:target error:NULL]) {
+                NSLog(@"SRNativeSession: could not place %@ for the @rpath lookup", source.lastPathComponent);
+            }
+        }
+    });
+}
 - (BOOL)loadDeveloperFrameworks:(NSError **)error {
     [_frameworkLock lock];
     @try { return [self loadDeveloperFrameworksLocked:error]; }
     @finally { [_frameworkLock unlock]; }
 }
 - (BOOL)loadDeveloperFrameworksLocked:(NSError **)error {
+    [self linkDeveloperLibrariesForRpath];
     // Ordered NSArray recovered from 0x100ce91a8 -> 0x100ce7ef0.
     NSArray *paths = @[
         @"/System/Developer/Library/PrivateFrameworks/XCTestSupport.framework/XCTestSupport",

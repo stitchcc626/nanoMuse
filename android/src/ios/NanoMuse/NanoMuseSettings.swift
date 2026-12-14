@@ -116,6 +116,12 @@ struct NanoMuseSettingsHomeView: View {
                 NanoMuseRowDivider()
                 NanoMuseLinkRow(title: AppLocalized("Memory")) { MemoryManagementView() }
                 NanoMuseRowDivider()
+                // Context mode: tool output kept out of requests, indexed locally.
+                NanoMuseLinkRow(title: AppLocalized("Context mode"),
+                                value: NanoMuseContextMode.isEnabled ? AppLocalized("On") : AppLocalized("Off")) {
+                    NanoMuseContextModeView()
+                }
+                NanoMuseRowDivider()
                 NanoMuseLinkRow(title: AppLocalized("System files")) { NanoMuseSystemFilesView() }
                 NanoMuseRowDivider()
                 NanoMuseLinkRow(title: AppLocalized("Skills")) { SkillsManagementView() }

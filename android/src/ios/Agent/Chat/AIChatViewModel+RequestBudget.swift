@@ -110,6 +110,13 @@ extension AIChatViewModel {
         return "/var/minis/attachments/spillover/\(sha).\(ext)"
     }
 
+    /// Every request-level budget in one place: images first, then the context-mode rewrite
+    /// that keeps large tool output out of the request. Both return the input unchanged when
+    /// they have nothing to do, so the common path allocates nothing.
+    func applyRequestBudgets(_ messages: [AgentMessage]) -> [AgentMessage] {
+        NanoMuseContextMode.applyRequestBudget(applyRequestImageBudget(messages))
+    }
+
     /// Apply the request-level image budget to a fully-resolved agent
     /// history before passing it to a provider. Images that don't fit
     /// under `kRequestImageMaxBytes` (oldest first) are replaced with

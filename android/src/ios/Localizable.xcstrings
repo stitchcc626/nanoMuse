@@ -169843,6 +169843,301 @@
           }
         }
       }
+    },
+    "Context mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下文模式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下文模式"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンテキストモード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컨텍스트 모드"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontextmodus"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modo de contexto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mode contexte"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим контекста"
+          }
+        }
+      }
+    },
+    "Keep tool output out of requests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep tool output out of requests"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把工具输出挡在请求之外"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把工具輸出擋在請求之外"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ツール出力をリクエストの外に保つ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도구 출력을 요청에서 빼기"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tool-Ausgaben aus Anfragen heraushalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantener la salida de herramientas fuera de las peticiones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder la sortie des outils hors des requêtes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не отправлять вывод инструментов в запрос"
+          }
+        }
+      }
+    },
+    "Clear the index": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear the index"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清空索引"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清空索引"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インデックスを消去"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "색인 비우기"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Index leeren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaciar el índice"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vider l'index"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить индекс"
+          }
+        }
+      }
+    },
+    "Cleared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cleared"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已清空"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已清空"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "消去しました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비움"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geleert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaciado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidé"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очищено"
+          }
+        }
+      }
+    },
+    "Shell, file and browser output above 4 KB is indexed on this iPhone instead of being sent whole. The model gets the beginning and the two calls that read the rest, ctx_search and ctx_read, so a long log no longer fills the context window. The chat still shows every output in full.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shell, file and browser output above 4 KB is indexed on this iPhone instead of being sent whole. The model gets the beginning and the two calls that read the rest, ctx_search and ctx_read, so a long log no longer fills the context window. The chat still shows every output in full."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超过 4 KB 的 shell、文件和浏览器输出会存在这台 iPhone 的本地索引里，不再整段发给模型。模型拿到开头，需要其余部分时用 ctx_search 和 ctx_read 取回，长日志不再占满上下文窗口。对话里仍然显示完整输出。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超過 4 KB 的 shell、檔案和瀏覽器輸出會存在這台 iPhone 的本機索引裡，不再整段送給模型。模型拿到開頭，需要其餘部分時用 ctx_search 和 ctx_read 取回，長日誌不再占滿上下文視窗。對話裡仍然顯示完整輸出。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4 KB を超える shell、ファイル、ブラウザの出力は、丸ごと送らずにこの iPhone のローカル索引に保存されます。モデルは冒頭を受け取り、残りは ctx_search と ctx_read で取り戻すので、長いログがコンテキストを埋めません。チャットには全文が残ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4 KB가 넘는 셸, 파일, 브라우저 출력은 통째로 보내지 않고 이 iPhone의 로컬 색인에 저장됩니다. 모델은 앞부분을 받고 나머지는 ctx_search와 ctx_read로 가져오므로 긴 로그가 컨텍스트를 채우지 않습니다. 대화에는 전체 출력이 남습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shell-, Datei- und Browser-Ausgaben über 4 KB werden auf diesem iPhone indexiert statt vollständig gesendet. Das Modell bekommt den Anfang und holt den Rest mit ctx_search und ctx_read; ein langes Protokoll füllt den Kontext nicht mehr. Im Chat bleibt jede Ausgabe vollständig."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La salida de shell, archivos y navegador de más de 4 KB se indexa en este iPhone en lugar de enviarse entera. El modelo recibe el principio y recupera el resto con ctx_search y ctx_read, así un registro largo ya no llena la ventana de contexto. En el chat cada salida sigue completa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les sorties shell, fichiers et navigateur de plus de 4 Ko sont indexées sur cet iPhone au lieu d'être envoyées entières. Le modèle reçoit le début et récupère la suite avec ctx_search et ctx_read, donc un long journal ne remplit plus la fenêtre de contexte. Le chat garde chaque sortie entière."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вывод shell, файлов и браузера больше 4 КБ индексируется на этом iPhone, а не отправляется целиком. Модель получает начало, а остальное — через ctx_search и ctx_read, поэтому длинный журнал больше не заполняет окно контекста. В чате остаётся полный вывод."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

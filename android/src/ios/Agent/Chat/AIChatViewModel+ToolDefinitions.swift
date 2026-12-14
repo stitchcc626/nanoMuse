@@ -206,6 +206,12 @@ extension AIChatViewModel {
             ))
         }
 
+        // nanoMuse: context mode. Large tool output is indexed and read back with these, so
+        // they exist exactly when the switch that keeps it out of the request is on.
+        if NanoMuseContextMode.isEnabled {
+            tools.append(contentsOf: NanoMuseContextMode.toolDefinitions())
+        }
+
         return tools
     }
 

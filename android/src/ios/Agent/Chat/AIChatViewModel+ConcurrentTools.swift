@@ -803,6 +803,28 @@ extension AIChatViewModel {
             toolOutput = memResult.output
             toolSuccess = memResult.success
 
+        // nanoMuse: context mode's three calls, over the output that was kept out.
+        case "ctx_search":
+            toolOutput = NanoMuseContextMode.runSearch(argsJson)
+            if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
+                messages[msgIdx].blocks[blockIdx].content = toolOutput
+            }
+            toolSuccess = !toolOutput.hasPrefix("Error:")
+
+        case "ctx_read":
+            toolOutput = NanoMuseContextMode.runRead(argsJson)
+            if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
+                messages[msgIdx].blocks[blockIdx].content = toolOutput
+            }
+            toolSuccess = !toolOutput.hasPrefix("Error:")
+
+        case "ctx_stats":
+            toolOutput = NanoMuseContextMode.runStats()
+            if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
+                messages[msgIdx].blocks[blockIdx].content = toolOutput
+            }
+            toolSuccess = true
+
         default:
             toolOutput = "Error: Unknown tool '\(tu.name)'"
             toolSuccess = false

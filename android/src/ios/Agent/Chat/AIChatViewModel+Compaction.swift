@@ -25,6 +25,15 @@ extension AIChatViewModel {
         let policy = NanoMuseContextBudget.policy(contextWindow: contextWindow) // nanoMuse: compaction at 32k whatever the window
         let estimated = estimateContextTokens()
         let result = policy.check(estimatedTokens: estimated, contextWindow: contextWindow)
+        // nanoMuse: .exhausted means the conversation no longer fits the model. The tier that
+        // returns it is the sub-64k one, so a 1M model could land there only through an
+        // override; keep the honest test either way — below the model's own window there is
+        // still room, and the right move is to compact, not to refuse the send.
+        let hardLimit = NanoMuseContextBudget.hardLimit(contextWindow: contextWindow)
+        if result == .exhausted, estimated < hardLimit {
+            logger.info("[CompactDiag] exhausted downgraded to needsCompact: estimated=\(estimated) < hardLimit=\(hardLimit) window=\(contextWindow)")
+            return .needsCompact
+        }
         let markerInfo: String
         if let m = cachedLatestMarker {
             let ageSec = Int(Date().timeIntervalSince(m.createdAt))

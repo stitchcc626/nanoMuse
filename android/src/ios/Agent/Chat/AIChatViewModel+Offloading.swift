@@ -4,6 +4,33 @@ import UIKit
 
 private let logger = AppLogger(category: "AIChatVM")
 
+/// Tokens a piece of text is worth, by the script it is written in.
+///
+/// nanoMuse: the estimator divided every character by 3.5, which is right for English and
+/// code and about half the truth for Chinese, Japanese and Korean: those run nearer 1.5
+/// characters to a token. A Chinese conversation was therefore read as half its size, so the
+/// number beside the composer (the provider's own count) and the number the budget acted on
+/// disagreed by a factor of two.
+func nanoMuseTokenEstimate(_ text: String) -> Double {
+    var cjk = 0
+    var other = 0
+    for scalar in text.unicodeScalars {
+        switch scalar.value {
+        case 0x3040...0x30FF,      // Hiragana, Katakana
+             0x3400...0x4DBF,      // CJK Extension A
+             0x4E00...0x9FFF,      // CJK Unified Ideographs
+             0xAC00...0xD7AF,      // Hangul Syllables
+             0xF900...0xFAFF,      // CJK Compatibility Ideographs
+             0xFF00...0xFFEF,      // Halfwidth and Fullwidth Forms, CJK punctuation
+             0x20000...0x2FA1F:    // CJK Extensions B and up
+            cjk += 1
+        default:
+            other += 1
+        }
+    }
+    return Double(cjk) / 1.5 + Double(other) / 3.5
+}
+
 // MARK: - Context Window Offloading
 
 extension AIChatViewModel {
@@ -309,6 +336,7 @@ extension AIChatViewModel {
     func estimateContextTokens(_ caller: String = #function) -> Int {
         var totalChars = 0
         var imageTokens = 0
+        var totalTokenEstimate = 0.0
         let slice = effectiveAgentHistory()
         // DIAG: per-message breakdown so we can see EXACTLY what occupies the
         // post-compact context. Logs every message's role + part summary +
@@ -317,24 +345,28 @@ extension AIChatViewModel {
         var perMsg: [String] = []
         var biggest: [(kind: String, chars: Int, msgIdx: Int)] = []
         for (idx, msg) in slice.enumerated() {
-            var msgChars = 0
             var msgImgTok = 0
+            var msgTokens = 0.0
             var partTags: [String] = []
             for part in msg.parts {
                 var partChars = 0
                 var partKind = ""
+                var partTokens = 0.0
                 switch part {
                 case .text(let t):
                     partChars = t.count
+                    partTokens = nanoMuseTokenEstimate(t)
                     let isSummary = t.contains("<context-summary>")
                     partKind = isSummary ? "SUMMARY" : "text"
                 case .toolUse(_, let name, let input):
                     if let data = try? JSONSerialization.data(withJSONObject: input) {
                         partChars = data.count
+                        partTokens = Double(partChars) / 3.5
                     }
                     partKind = "tu:\(name)"
                 case .toolResult(_, _, let content, _, let imgData, _, _, _):
                     partChars = content.count
+                    partTokens = nanoMuseTokenEstimate(content)
                     if let imgData = imgData {
                         let it = BPETokenizer.shared.countImageTokens(imgData)
                         imageTokens += it
@@ -347,18 +379,19 @@ extension AIChatViewModel {
                     msgImgTok += it
                     partKind = "img"
                 }
-                msgChars += partChars
+                msgTokens += partTokens
                 totalChars += partChars
+                totalTokenEstimate += partTokens
                 partTags.append("\(partKind)=\(partChars)c")
                 if partChars >= 2000 {
                     biggest.append((partKind, partChars, idx))
                 }
             }
-            let msgTok = Int(Double(msgChars) / 3.5) + msgImgTok
+            let msgTok = Int(msgTokens) + msgImgTok
             let dbId = msg.dbMessageId?.prefix(8) ?? "----"
             perMsg.append("[\(idx) \(msg.role.rawValue) db=\(dbId) ~\(msgTok)tok | \(partTags.joined(separator: ","))]")
         }
-        let totalTokens = Int(Double(totalChars) / 3.5) + imageTokens
+        let totalTokens = Int(totalTokenEstimate) + imageTokens
         biggest.sort { $0.chars > $1.chars }
         let top = biggest.prefix(5).map { "[\($0.msgIdx)\($0.kind)=\($0.chars)c]" }.joined(separator: " ")
         logger.info("[CompactDiag] estimate caller=\(caller) slice=\(slice.count) total=\(totalTokens)tok (\(totalChars)chars+\(imageTokens)imgTok) bigParts(≥2kc): \(top)")

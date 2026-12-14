@@ -5178,8 +5178,18 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     turnCount -= 1   // cancel this iteration's defer increment
                     continue
                 }
-                // Already compacted the cap this loop and still near capacity —
-                // fall through to the same stop path as exhaustion.
+                // Already compacted the cap this loop. nanoMuse: near the 32k soft target is
+                // not "context full" — that target is a latency policy, and a 1M-token model
+                // is nowhere near its limit at 100k. Stop only when the model's own window is
+                // spent; otherwise let this request go out as it stands.
+                let capEntry = resolveCurrentEntry()
+                let capWindow = capEntry.map { effectiveContextWindow(for: $0.model) } ?? 0
+                let capHardLimit = NanoMuseContextBudget.hardLimit(contextWindow: capWindow)
+                let capEstimate = estimateContextTokens("inLoopCompactionCap")
+                if capWindow > 0, capEstimate < capHardLimit {
+                    logger.info("[Context] In-loop cap reached after \(compactionsThisLoop) compaction(s) but estimated=\(capEstimate) < hardLimit=\(capHardLimit) (window=\(capWindow)) — sending instead of stopping")
+                    break
+                }
                 logger.info("[Context] In-loop still near capacity after \(compactionsThisLoop) compaction(s) — stopping loop as exhausted")
                 fallthrough
             case .exhausted:

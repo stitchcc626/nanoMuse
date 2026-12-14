@@ -22,6 +22,19 @@ enum NanoMuseContextBudget {
     static let offloadTokens = 28_000
     /// What offloading works down to.
     static let offloadTargetTokens = 22_000
+    /// Room kept free below the model's own window for the reply.
+    static let hardReserveTokens = 20_000
+
+    /// The point past which a conversation really is full: the model's window less the room
+    /// kept for the reply, and never below the soft target.
+    ///
+    /// `compactTokens` is a latency policy, not the model's limit: a 1M-token model is
+    /// summarised at 32k because prompts above that cost tens of seconds. Reaching 32k is
+    /// therefore no reason to tell anyone the conversation is full, which is what the
+    /// in-loop guard and the send-time check used to do.
+    static func hardLimit(contextWindow: Int) -> Int {
+        max(compactTokens, contextWindow - hardReserveTokens)
+    }
 
     /// The tier's policy for `contextWindow`, its lines pulled down to the budget where they were above it.
     static func policy(contextWindow: Int) -> ContextPolicy {

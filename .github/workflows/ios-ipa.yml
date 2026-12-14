@@ -70,6 +70,12 @@ jobs:
           fi
           ls android/deps/ish/deps/linux | head -10
 
+      - name: Make the build scripts runnable
+        run: |
+          # A copy made on a filesystem without the executable bit loses it; the deps
+          # scripts are invoked directly, so put it back.
+          find android -name '*.sh' -type f -print0 | xargs -0 -r chmod +x
+
       - name: Native dependencies (LAME, FFmpeg, iSH, Alpine rootfs, rclone)
         if: steps.deps-cache.outputs.cache-hit != 'true'
         working-directory: android

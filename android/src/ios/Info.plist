@@ -190,6 +190,11 @@
 	</dict>
 	<key>NSAppleMusicUsageDescription</key>
 	<string>nanoMuse uses media library access so the AI agent can search your music library and control playback on your behalf.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_remotepairing._tcp</string>
+		<string>_remotepairing-pairable-host._tcp</string>
+	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>nanoMuse uses Bluetooth so the AI agent can scan for, connect to, and communicate with nearby BLE devices on your behalf.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>

@@ -73,3 +73,5 @@
 #import "librclone.h"
 // nanoMuse: Hands in-process automation (poki PKInProcess).
 #import "HandsNative/InProcess.h"
+// nanoMuse: Hands native launcher (on-device pairing and developer disk image mount, poki Rust).
+#import "HandsNative/launcher/include/poki_launcher.h"

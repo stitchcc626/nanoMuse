@@ -1,0 +1,26 @@
+[package]
+name = "poki-launcher"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only"
+description = "On-device pairing and developer disk image mounting for nanoMuse Hands (trimmed from JosssphZhou/poki's launcher)."
+
+[lib]
+name = "poki_launcher"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+idevice = { path = "../../../../.deps/idevice-launcher/idevice", default-features = false, features = ["aws-lc", "tcp", "core_device_proxy", "rsd", "tunnel_tcp_stack", "dvt", "installation_proxy", "afc", "misagent", "remote_pairing", "cryptexd", "mobile_image_mounter", "xctest", "device_info"] }
+tokio = { version = "1.43", features = ["rt-multi-thread", "net", "time", "sync", "macros", "io-util"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+plist = "1.7"
+sha2 = "0.10"
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

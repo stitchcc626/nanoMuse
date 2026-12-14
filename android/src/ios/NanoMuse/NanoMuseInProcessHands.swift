@@ -48,7 +48,7 @@ enum NanoMuseInProcessHands {
 
     static func status() -> PathStatus {
         guard frameworksAvailable() else {
-            return .unavailable("the developer disk image is not mounted. Connect to a Mac or Windows PC and prepare the phone with Poki Setup, then reopen nanoMuse.")
+            return .unavailable("the developer disk image is not mounted yet. In Hands, set up the local connection, pair this iPhone and tap Start Automation so nanoMuse mounts it.")
         }
         let result = prepare()
         guard result["ok"] as? Bool == true else {
@@ -65,7 +65,13 @@ enum NanoMuseInProcessHands {
     static func look() -> String {
         var code: NSString? = nil
         guard let xml = inProcessQueue.sync(execute: { () -> String? in
-            PKInProcess.shared().sourceXML(nil, code: &code)
+            let prepared = PKInProcess.shared().prepare()
+            if prepared["ok"] as? Bool != true {
+                let detail = prepared["detail"] as? String ?? (prepared["code"] as? String ?? "the session did not open")
+                code = detail as NSString
+                return nil
+            }
+            return PKInProcess.shared().sourceXML(nil, code: &code)
         }) else {
             return "Hands look failed: " + (code as String? ?? "the in-process session could not read the screen. Check Automation Mode.")
         }
@@ -130,8 +136,9 @@ enum NanoMuseInProcessHands {
 
     static func tap(_ x: Double, _ y: Double) -> String {
         let point = PKTouchPoint.at(CGPoint(x: x, y: y), offset: 0)
-        let outcome = inProcessQueue.sync {
-            PKInProcess.shared().touch([[point]], timeout: 10)
+        let outcome = inProcessQueue.sync { () -> PKOutcome in
+            _ = PKInProcess.shared().prepare()
+            return PKInProcess.shared().touch([[point]], timeout: 10)
         }
         return outcome.delivery == .sent
             ? "tapped [" + String(Int(x)) + "," + String(Int(y)) + "]"
@@ -139,19 +146,28 @@ enum NanoMuseInProcessHands {
     }
 
     static func type(_ text: String) -> String {
-        let outcome = inProcessQueue.sync { PKInProcess.shared().type(text, timeout: 10) }
+        let outcome = inProcessQueue.sync { () -> PKOutcome in
+            _ = PKInProcess.shared().prepare()
+            return PKInProcess.shared().type(text, timeout: 10)
+        }
         return outcome.delivery == .sent
             ? "typed " + String(text.count) + " character(s)"
             : "typing may not have reached the app: " + (outcome.code ?? "no reply")
     }
 
     static func press(_ name: String) -> String {
-        let error = inProcessQueue.sync { PKInProcess.shared().press(name) }
+        let error = inProcessQueue.sync { () -> String? in
+            _ = PKInProcess.shared().prepare()
+            return PKInProcess.shared().press(name)
+        }
         return error == nil ? "pressed " + name : "button failed: " + (error ?? "unknown")
     }
 
     static func launch(_ bundle: String) -> String {
-        let error = inProcessQueue.sync { PKInProcess.shared().app(bundle, action: "launch") }
+        let error = inProcessQueue.sync { () -> String? in
+            _ = PKInProcess.shared().prepare()
+            return PKInProcess.shared().app(bundle, action: "launch")
+        }
         return error == nil ? "launched " + bundle : "launch failed: " + (error ?? "unknown")
     }
 }

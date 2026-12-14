@@ -86,6 +86,38 @@ jobs:
           ./deps/prepare_alpine_rootfs.sh
           ./deps/build_rclone_ios.sh
 
+      - name: Rust toolchain for the Hands launcher
+        run: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup default stable
+          rustup target add aarch64-apple-ios
+
+      - name: idevice checkout with the poki patches
+        run: |
+          set -euo pipefail
+          dir=android/.deps/idevice-launcher
+          rm -rf "$dir"
+          mkdir -p "$dir"
+          git init -q "$dir"
+          git -C "$dir" fetch -q --depth 1 https://github.com/jkcoxson/idevice.git 89702099f4d7552f704f93b4526756abda319ceb
+          git -C "$dir" checkout -q --detach FETCH_HEAD
+          for patch in android/src/ios/HandsNative/launcher/patches/*.patch; do
+            git -C "$dir" apply "$patch"
+          done
+          echo "idevice ready"
+
+      - name: Hands native launcher (Rust static library for the phone)
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo build --release --target aarch64-apple-ios --manifest-path android/src/ios/HandsNative/launcher/Cargo.toml
+          ls -la android/src/ios/HandsNative/launcher/target/aarch64-apple-ios/release/libpoki_launcher.a
+          nm -g android/src/ios/HandsNative/launcher/target/aarch64-apple-ios/release/libpoki_launcher.a 2>/dev/null | grep -E '_poki_(pair_start|ddi_prepare)_' | sort -u
+
       - name: Archive, unsigned
         working-directory: android/src/ios
         run: |

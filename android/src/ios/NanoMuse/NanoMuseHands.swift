@@ -11,6 +11,7 @@
 import Foundation
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 enum NanoMuseHands {
     /// Runner base URL, without a trailing slash. Overridable in Settings.
@@ -473,8 +474,12 @@ extension NanoMuseHands {
 struct NanoMuseHandsSettingsView: View {
     @AppStorage(NanoMuseHands.pathKey) private var path = NanoMuseHands.defaultPath
     @AppStorage(NanoMuseHands.endpointKey) private var endpoint = NanoMuseHands.defaultEndpoint
+    @AppStorage("nanomuse.hands.developerMode") private var developerModeAck = false
+    @AppStorage("nanomuse.hands.uiAutomation") private var uiAutomationAck = false
+    @StateObject private var setup = NanoMuseHandsSetupModel.shared
     @State private var summary = "Not checked yet."
     @State private var checking = false
+    @State private var importingPairing = false
 
     private var isInProcess: Bool { path == "in-process" }
 
@@ -498,34 +503,21 @@ struct NanoMuseHandsSettingsView: View {
                         Task { @MainActor in
                             NanoMuseHands.setPath(chosen)
                             NanoMuseHands.setEndpoint(address)
-                            summary = chosen == "in-process"
-                                ? await inProcessCheck()
-                                : await NanoMuseHands.probe()
+                            if chosen == "in-process" {
+                                setup.refreshAll()
+                                summary = setup.sessionNote ?? AppLocalized("Refreshed the setup checks.")
+                            } else {
+                                summary = await NanoMuseHands.probe()
+                            }
                             checking = false
                         }
                     }
                 }
-                NanoMuseCaption(text: AppLocalized("The runner path needs a WebDriverAgent runner and a tunnel. The in-app path runs the automation inside nanoMuse and needs the developer disk image and Automation Mode. Both use the same hands_look and hands_do tools."))
+                NanoMuseCaption(text: AppLocalized("The runner path needs a WebDriverAgent runner and a tunnel. The in-app path runs the automation inside nanoMuse, like poki: local connection, pairing, developer disk image and UI Automation. Both use the same hands_look and hands_do tools."))
             }
 
             if isInProcess {
-                NanoMuseCard {
-                    step("1", AppLocalized("Connect this iPhone to a Mac or Windows PC, unlock it, and trust the computer."))
-                    NanoMuseRowDivider()
-                    step("2", AppLocalized("Turn on Developer Mode in Settings, Privacy & Security, then restart the phone when iOS asks."))
-                    NanoMuseRowDivider()
-                    step("3", AppLocalized("Prepare the developer disk image with Poki Setup on the computer. nanoMuse checks whether it is mounted here."))
-                    NanoMuseRowDivider()
-                    step("4", AppLocalized("Tap Check the connection. iOS will ask for the passcode once to allow Automation Mode; enter it yourself, not into the chat."))
-                    NanoMuseRowDivider()
-                    step("5", AppLocalized("When it says Ready, ask the agent to look at the screen. It stops when you lock the phone or end the session below."))
-                }
-                NanoMuseCard {
-                    NanoMuseActionRow(title: AppLocalized("End the automation session"), chevron: false) {
-                        awaitStop()
-                        summary = AppLocalized("Session ended.")
-                    }
-                }
+                inProcessSetup
             } else {
                 NanoMuseCard {
                     step("1", AppLocalized("Install a WebDriverAgent runner on this phone with Poki Setup, and trust its certificate in Settings, General, VPN & Device Management."))
@@ -555,6 +547,181 @@ struct NanoMuseHandsSettingsView: View {
             }
             NanoMuseCaption(text: AppLocalized("Each action goes to the runner or the on-device automation session; nothing is sent to nanoMuse Cloud."))
         }
+        .onAppear { if isInProcess { setup.activate() } }
+        .fileImporter(isPresented: $importingPairing, allowedContentTypes: [.data]) { result in
+            if case .success(let url) = result { setup.importPairing(from: url) }
+        }
+    }
+
+    // MARK: In-app automation setup (the order poki uses)
+
+    @ViewBuilder private var inProcessSetup: some View {
+        NanoMuseCard {
+            NanoMuseToggleRow(title: AppLocalized("Developer Mode is on"), isOn: $developerModeAck)
+            NanoMuseRowDivider()
+            NanoMuseActionRow(title: AppLocalized("Open Settings"), chevron: true) { setup.openSystemSettings() }
+        }
+        NanoMuseCaption(text: AppLocalized("Turn on Settings, Privacy & Security, Developer Mode, restart the iPhone, then tap Turn On. iOS shows the UI Automation switch under Settings, Developer only after Developer Mode is on."))
+
+        NanoMuseCard {
+            NanoMuseActionRow(title: AppLocalized("Check the local connection"), value: loopbackText, chevron: false) { setup.checkLoopback() }
+            NanoMuseRowDivider()
+            NanoMuseActionRow(title: AppLocalized("Get LocalDevVPN"), chevron: true) {
+                openURL("https://apps.apple.com/search?term=LocalDevVPN")
+            }
+        }
+        NanoMuseCaption(text: AppLocalized("Install LocalDevVPN (free) or use a proxy app that reflects 10.7.0.1 to this iPhone. Open it and tap Connect, then check the connection: it turns green when the phone's developer services answer at 10.7.0.1."))
+
+        NanoMuseCard {
+            NanoMuseActionRow(title: AppLocalized("Get the Loopback shortcut"), chevron: true) {
+                openURL(NanoMuseHandsShortcut.link.absoluteString)
+            }
+            NanoMuseRowDivider()
+            NanoMuseActionRow(title: AppLocalized("Run the shortcut once"), chevron: true) {
+                openURL(NanoMuseHandsShortcut.run.absoluteString)
+            }
+        }
+        NanoMuseCaption(text: shortcutText)
+
+        NanoMuseCard {
+            if case .pin(let pin) = setup.pairing {
+                Text(pin.count == 6 ? "\(pin.prefix(3)) \(pin.suffix(3))" : pin)
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                NanoMuseRowDivider()
+                NanoMuseActionRow(title: AppLocalized("Open Settings"), chevron: true) { setup.openSystemSettings() }
+                NanoMuseRowDivider()
+                NanoMuseActionRow(title: AppLocalized("Cancel pairing"), titleColor: .red, chevron: false) { setup.cancelPairing() }
+            } else {
+                NanoMuseActionRow(title: AppLocalized("Pairing status"), value: pairingText, chevron: false) { setup.refreshAll() }
+                if NanoMuseHandsSetupModel.supportsOnDevicePairing {
+                    NanoMuseRowDivider()
+                    NanoMuseActionRow(title: AppLocalized("Start pairing"), chevron: false) { setup.startPairing() }
+                }
+                NanoMuseRowDivider()
+                NanoMuseActionRow(title: AppLocalized("Import pairing file"), chevron: true) { importingPairing = true }
+                if let why = pairingFailure {
+                    NanoMuseRowDivider()
+                    Text(why)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        NanoMuseCaption(text: AppLocalized("On iOS 27: Start pairing, open Settings, Privacy & Security, Developer Mode, tap Pair with nanoMuse and enter the code shown here. On earlier iOS: make a pairing file on a computer (Poki Setup, pymobiledevice3, StikPair or jitterbugpair) and import it. Keep Wi-Fi on: pairing and the disk image go over the local connection."))
+
+        NanoMuseCard {
+            NanoMuseActionRow(title: AppLocalized("Developer disk image"), value: diskText, chevron: false) { setup.refreshDisk() }
+            NanoMuseRowDivider()
+            NanoMuseActionRow(title: diskButtonTitle, chevron: false) { setup.downloadDDI() }
+        }
+        NanoMuseCaption(text: AppLocalized("The image is downloaded once from the public doronz88/DeveloperDiskImage mirror and checked against its manifest. Apple signs it for this iPhone on the first mount after each restart, so this step needs internet once."))
+
+        NanoMuseCard {
+            NanoMuseToggleRow(title: AppLocalized("UI Automation is on"), isOn: $uiAutomationAck)
+            NanoMuseRowDivider()
+            NanoMuseActionRow(title: AppLocalized("Open Settings"), chevron: true) { setup.openSystemSettings() }
+        }
+        NanoMuseCaption(text: AppLocalized("Open Settings, Developer and turn on UI Automation. Without it the session opens but iOS refuses to control other apps."))
+
+        NanoMuseCard {
+            NanoMuseActionRow(title: AppLocalized("Location access"), value: locationText, chevron: false) { setup.requestLocation() }
+        }
+        NanoMuseCaption(text: AppLocalized("Set Location to Always so nanoMuse keeps running while you use other apps. nanoMuse does not record or send your location."))
+
+        NanoMuseCard {
+            NanoMuseActionRow(title: AppLocalized("Start automation"), value: sessionButtonText, chevron: false) { setup.startAutomation() }
+            NanoMuseRowDivider()
+            NanoMuseActionRow(title: AppLocalized("End the automation session"), chevron: false) {
+                setup.stopAutomation()
+                summary = AppLocalized("Session ended.")
+            }
+        }
+        if let note = setup.sessionNote {
+            NanoMuseCard {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private var loopbackText: String {
+        switch setup.loopback {
+        case .unknown: return AppLocalized("Not checked")
+        case .checking: return AppLocalized("Checking")
+        case .working(let ms): return AppLocalized("Connected") + " (" + String(ms) + " ms)"
+        case .noAnswer: return AppLocalized("No answer")
+        }
+    }
+
+    private var pairingText: String {
+        if NanoMuseHandsFiles.hasPairingFile {
+            return setup.pairingVerified ? AppLocalized("Paired") : AppLocalized("Pairing file saved")
+        }
+        if case .advertising = setup.pairing { return AppLocalized("Waiting for Settings") }
+        return AppLocalized("Not paired")
+    }
+
+    private var pairingFailure: String? {
+        if case .failed(let why) = setup.pairing { return why }
+        return nil
+    }
+
+    private var shortcutText: String {
+        guard let at = setup.shortcutLastAt else {
+            return AppLocalized("Add the shortcut once: Get the Loopback shortcut, tap Add Shortcut, and keep Ask Before Running off. It asks the app before turning Wi-Fi off, so it can run at any time and changes nothing while the connection works.")
+        }
+        let when = at.formatted(date: .omitted, time: .shortened)
+        return (setup.shortcutLastWorked
+                ? AppLocalized("Last run") + ": " + when + " (" + AppLocalized("worked") + ")."
+                : AppLocalized("Last run") + ": " + when + " (" + AppLocalized("the connection was off") + ").")
+            + " " + AppLocalized("Run it once to check; it stays ready for when the local connection drops.")
+    }
+
+    private var diskText: String {
+        switch setup.disk {
+        case .checking: return AppLocalized("Checking")
+        case .missing: return AppLocalized("Not downloaded")
+        case .downloading(let step): return step
+        case .downloaded: return AppLocalized("Downloaded")
+        case .ready: return AppLocalized("Ready")
+        case .failed: return AppLocalized("Download failed")
+        }
+    }
+
+    private var diskButtonTitle: String {
+        switch setup.disk {
+        case .downloading: return AppLocalized("Downloading")
+        case .downloaded, .ready: return AppLocalized("Check the disk image again")
+        default: return AppLocalized("Download the developer disk image")
+        }
+    }
+
+    private var locationText: String {
+        switch setup.locationStatus {
+        case .authorizedAlways: return AppLocalized("Always")
+        case .authorizedWhenInUse: return AppLocalized("While Using")
+        case .denied, .restricted: return AppLocalized("Off")
+        case .notDetermined: return AppLocalized("Allow")
+        @unknown default: return AppLocalized("Allow")
+        }
+    }
+
+    private var sessionButtonText: String {
+        switch setup.session {
+        case .idle: return AppLocalized("Not started")
+        case .preparing(let step): return step
+        case .ready: return AppLocalized("Ready")
+        case .needsAttention: return AppLocalized("Needs attention")
+        }
     }
 
     private func step(_ number: String, _ text: String) -> some View {
@@ -571,14 +738,10 @@ struct NanoMuseHandsSettingsView: View {
         .padding(.vertical, 10)
     }
 
-    private func inProcessCheck() async -> String {
-        let status = await Task.detached(priority: .userInitiated) {
-            NanoMuseInProcessHands.status()
-        }.value
-        return status.text
-    }
-
-    private func awaitStop() {
-        Task.detached(priority: .userInitiated) { NanoMuseInProcessHands.close() }
+    private func openURL(_ string: String) {
+        if let url = URL(string: string) {
+            UIApplication.shared.open(url)
+        }
     }
 }
+

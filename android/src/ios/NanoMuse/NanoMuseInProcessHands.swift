@@ -2,17 +2,17 @@
 //  NanoMuseInProcessHands.swift
 //  nanoMuse
 //
-//  The second Hands path from poki: XCTest automation in this process, through PKInProcess
-//  (a port of JosssphZhou/poki's Native/InProcess.m, AGPL-3.0). It opens testmanagerd, turns on
-//  Automation Mode, reads the front app's accessibility tree and synthesizes touches and text.
-//  Unlike the WDA runner path this needs the developer disk image mounted and Automation Mode
-//  allowed; both are checked and explained in Settings, Hands.
+//  Hands' automation engine, ported from poki (JosssphZhou/poki's Native/InProcess.m, AGPL-3.0).
+//  PKInProcess opens the testmanagerd session, turns on Automation Mode, reads the front app's
+//  accessibility tree and synthesizes touches and text: it operates the whole phone, whichever
+//  app is on screen, not only nanoMuse. It needs the developer disk image mounted, pairing and
+//  the local connection; all of it is checked and explained in Settings, Hands.
 //
 
 import Foundation
 import UIKit
 
-/// The in-process automation path. Every call blocks in PKInProcess, so all work runs off the
+/// The phone automation engine. Every call blocks in PKInProcess, so all work runs off the
 /// main thread on this serial queue.
 private let inProcessQueue = DispatchQueue(label: "nanomuse.hands.inprocess", qos: .userInitiated)
 
@@ -73,7 +73,7 @@ enum NanoMuseInProcessHands {
             }
             return PKInProcess.shared().sourceXML(nil, code: &code)
         }) else {
-            return "Hands look failed: " + (code as String? ?? "the in-process session could not read the screen. Check Automation Mode.")
+            return "Hands look failed: " + (code as String? ?? "the automation session could not read the screen. Check UI Automation and Automation Mode.")
         }
         let elements = parse(xml)
         let shown = Array(elements.prefix(NanoMuseHands.maxElements))
@@ -142,7 +142,7 @@ enum NanoMuseInProcessHands {
         }
         return outcome.delivery == .sent
             ? "tapped [" + String(Int(x)) + "," + String(Int(y)) + "]"
-            : "tap may not have reached the app: " + (outcome.code ?? "no reply")
+            : "Hands action failed: tap may not have reached the app: " + (outcome.code ?? "no reply")
     }
 
     static func type(_ text: String) -> String {
@@ -152,15 +152,44 @@ enum NanoMuseInProcessHands {
         }
         return outcome.delivery == .sent
             ? "typed " + String(text.count) + " character(s)"
-            : "typing may not have reached the app: " + (outcome.code ?? "no reply")
+            : "Hands action failed: typing may not have reached the app: " + (outcome.code ?? "no reply")
+    }
+
+    /// A one-finger drag across the middle of the screen: stand-in for the swipe directions.
+    static func swipe(_ direction: String) -> String {
+        let bounds = inProcessQueue.sync { PKInProcess.shared().displayGeometry().bounds }
+        let width = bounds.width > 1 ? Double(bounds.width) : 390.0
+        let height = bounds.height > 1 ? Double(bounds.height) : 844.0
+        let cx = width / 2
+        let cy = height / 2
+        let distance = min(width, height) * 0.3
+        let fromX: Double, fromY: Double, toX: Double, toY: Double
+        switch direction.lowercased() {
+        case "down": (fromX, fromY, toX, toY) = (cx, cy - distance, cx, cy + distance)
+        case "left": (fromX, fromY, toX, toY) = (cx + distance, cy, cx - distance, cy)
+        case "right": (fromX, fromY, toX, toY) = (cx - distance, cy, cx + distance, cy)
+        default:     (fromX, fromY, toX, toY) = (cx, cy + distance, cx, cy - distance)
+        }
+        let start = PKTouchPoint.at(CGPoint(x: fromX, y: fromY), offset: 0)
+        let end = PKTouchPoint.at(CGPoint(x: toX, y: toY), offset: 0.4)
+        let outcome = inProcessQueue.sync { () -> PKOutcome in
+            _ = PKInProcess.shared().prepare()
+            return PKInProcess.shared().touch([[start, end]], timeout: 10)
+        }
+        return outcome.delivery == .sent
+            ? "swiped " + direction
+            : "Hands action failed: swipe may not have reached the app: " + (outcome.code ?? "no reply")
     }
 
     static func press(_ name: String) -> String {
+        let mapped = ["home": "home", "lock": "lock", "volume_up": "volumeUp",
+                      "volume_down": "volumeDown", "volumeup": "volumeUp",
+                      "volumedown": "volumeDown"][name.lowercased()] ?? name
         let error = inProcessQueue.sync { () -> String? in
             _ = PKInProcess.shared().prepare()
-            return PKInProcess.shared().press(name)
+            return PKInProcess.shared().press(mapped)
         }
-        return error == nil ? "pressed " + name : "button failed: " + (error ?? "unknown")
+        return error == nil ? "pressed " + name : "Hands action failed: button failed: " + (error ?? "unknown")
     }
 
     static func launch(_ bundle: String) -> String {
@@ -168,6 +197,6 @@ enum NanoMuseInProcessHands {
             _ = PKInProcess.shared().prepare()
             return PKInProcess.shared().app(bundle, action: "launch")
         }
-        return error == nil ? "launched " + bundle : "launch failed: " + (error ?? "unknown")
+        return error == nil ? "launched " + bundle : "Hands action failed: launch failed: " + (error ?? "unknown")
     }
 }

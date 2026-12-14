@@ -173914,6 +173914,98 @@
           }
         }
       }
+    },
+    "Hands operates the whole iPhone, like poki: whatever app is on screen, not just nanoMuse. It uses the phone's own automation session, and each action needs the setup below.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands operates the whole iPhone, like poki: whatever app is on screen, not just nanoMuse. It uses the phone's own automation session, and each action needs the setup below."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands 操作整台 iPhone，和 poki 一样：针对屏幕上当前的任意 App，而不只是 nanoMuse。它使用手机自身的自动化会话，每一步操作都需要完成下面的设置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands 操作整台 iPhone，和 poki 一樣：針對螢幕上目前的任意 App，而不只是 nanoMuse。它使用手機自身的自動化工作階段，每一步操作都需要完成下面的設定。"
+          }
+        }
+      }
+    },
+    "Each action is sent to iOS automation on this iPhone; nothing is sent to nanoMuse Cloud.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each action is sent to iOS automation on this iPhone; nothing is sent to nanoMuse Cloud."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个操作都发送给这台 iPhone 上的 iOS 自动化；不会发送到 nanoMuse Cloud。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每個操作都傳送給這台 iPhone 上的 iOS 自動化；不會傳送到 nanoMuse Cloud。"
+          }
+        }
+      }
+    },
+    "All apps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All apps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有 App"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有 App"
+          }
+        }
+      }
+    },
+    "Hands reads the foreground app's accessibility tree on this phone and sends taps, typing and swipes to it, whichever app is in front — the same whole-phone automation poki uses. The agent can operate any app on screen. Set it up under Hands.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands reads the foreground app's accessibility tree on this phone and sends taps, typing and swipes to it, whichever app is in front — the same whole-phone automation poki uses. The agent can operate any app on screen. Set it up under Hands."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands 在这台 iPhone 上读取前台 App 的无障碍树，并向它发送点按、输入和滑动，无论前台是哪个 App——这正是 poki 所用的整机自动化。Agent 可以操作屏幕上的任意 App。请在 Hands 中完成设置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands 在這台 iPhone 上讀取前景 App 的無障礙樹，並向它傳送點按、輸入和滑動，無論前景是哪個 App——這正是 poki 所用的整機自動化。Agent 可以操作螢幕上的任意 App。請在 Hands 中完成設定。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

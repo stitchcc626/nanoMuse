@@ -803,7 +803,7 @@ extension AIChatViewModel {
             toolOutput = memResult.output
             toolSuccess = memResult.success
 
-        // nanoMuse: Hands, the on-device screen operator through the runner.
+        // nanoMuse: Hands, the whole-phone screen operator (poki's PKInProcess automation).
         case "hands_look":
             let result = await NanoMuseHands.lookAny()
             toolOutput = result

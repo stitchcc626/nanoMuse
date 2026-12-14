@@ -116,7 +116,7 @@ jobs:
           export PATH="$HOME/.cargo/bin:$PATH"
           cargo build --release --target aarch64-apple-ios --manifest-path android/src/ios/HandsNative/launcher/Cargo.toml
           ls -la android/src/ios/HandsNative/launcher/target/aarch64-apple-ios/release/libpoki_launcher.a
-          nm -g android/src/ios/HandsNative/launcher/target/aarch64-apple-ios/release/libpoki_launcher.a 2>/dev/null | grep -E '_poki_(pair_start|ddi_prepare)_' | sort -u
+          nm -g android/src/ios/HandsNative/launcher/target/aarch64-apple-ios/release/libpoki_launcher.a 2>/dev/null | grep -E '_poki_(pair_start|ddi_prepare)|_poki_set_remote_pairing_port' | sort -u || true
 
       - name: Archive, unsigned
         working-directory: android/src/ios

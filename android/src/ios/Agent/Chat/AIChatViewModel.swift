@@ -26,7 +26,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     // MARK: - Image byte budgets (T-imgsize-13b7d81c)
     //
     // Anthropic rejects requests whose total inline image payload exceeds
-    // 30 MB ("Downloaded image content cannot exceed 30MB" 鈥?the 30 MB
+    // 30 MB ("Downloaded image content cannot exceed 30MB" — the 30 MB
     // applies to decoded image bytes, NOT the base64-inflated wire form,
     // so we budget in raw bytes too). Other providers have similar but
     // undocumented caps. We enforce a tighter, pre-encoding budget so the
@@ -67,7 +67,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Backstop against runaway tool-call cycles that slip past
     /// `ToolLoopDetector` (e.g. visited args/results vary just enough to
     /// dodge the global circuit breaker). On reaching the limit the loop
-    /// finalizes as resumable 鈥?see runAgentLoop's tail 鈥?so the user gets
+    /// finalizes as resumable — see runAgentLoop's tail — so the user gets
     /// an inline explanation + Resume affordance rather than an unbounded
     /// runaway. Mirrors Android ChatViewModel.MAX_AGENT_TURNS.
     static let maxAgentTurns = 200
@@ -79,7 +79,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// [StreamDiag] (#181) Monotonic counter tagging each outbound streaming
     /// request so the stall watchdog's log line can be correlated with the
     /// request it belongs to. Main-actor isolated (the whole class is), so the
-    /// `&+=` bump needs no additional synchronization. Diagnostics only 鈥?
+    /// `&+=` bump needs no additional synchronization. Diagnostics only —
     /// nothing reads this for control flow.
     static var diagRequestSeq: UInt64 = 0
 
@@ -104,7 +104,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// driven local reload. This stops a deferred sync from overwriting the
     /// just-finished candidate the instant the loop ends (field repro: content
     /// vanished + a brief loading flash right after Stop). The hold is released
-    /// 鈥?and a single catch-up sync (flush dirty push + replay reload) runs 鈥?
+    /// — and a single catch-up sync (flush dirty push + replay reload) runs —
     /// when the earliest of these happens: the 60s timer fires, the user leaves
     /// the session (back to the list), or the app is backgrounded.
     static let postStopSyncHoldSeconds: TimeInterval = 60
@@ -135,14 +135,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
     /// Release the hold early/at-deadline and run one catch-up sync: resume
     /// SyncCore, flush deferred dirty (push), and replay any pending reload
-    /// (pull). Idempotent 鈥?safe to call from any of the release triggers.
+    /// (pull). Idempotent — safe to call from any of the release triggers.
     @MainActor
     func releasePostStopSyncHold(reason: String) {
         guard postStopSyncHoldUntil != nil else { return }
         postStopSyncHoldUntil = nil
         postStopSyncHoldTimer?.invalidate()
         postStopSyncHoldTimer = nil
-        logger.info("[SyncHold] RELEASE reason=\(reason) sid=\(self.sessionId?.prefix(8) ?? "nil") 鈥?resuming sync + catch-up")
+        logger.info("[SyncHold] RELEASE reason=\(reason) sid=\(self.sessionId?.prefix(8) ?? "nil") — resuming sync + catch-up")
         SyncCore.shared.resume()
         // Push: flush whatever the agent turn marked dirty.
         Task { await ChatStore.shared.flushPendingSyncDirty() }
@@ -153,7 +153,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         }
     }
 
-    /// Cancellable for tracking `isProcessing` 鈫?`SessionActivityTracker`.
+    /// Cancellable for tracking `isProcessing` → `SessionActivityTracker`.
     private var activityTrackingCancellable: AnyCancellable?
     private var captureSuppressCancellable: AnyCancellable?
     private var mediaPreemptCancellable: AnyCancellable?
@@ -180,7 +180,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     private static let bgHintBrowserThreshold: TimeInterval = 5 * 60
 
     init() {
-        logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] init 鈥?new AIChatViewModel created")
+        logger.info("🔄SESSION [vm=\(self.vmInstanceId)] init — new AIChatViewModel created")
 
         fontChangeObserver = NotificationCenter.default.addObserver(
             forName: .fontSettingsMessageBaseChanged, object: nil, queue: .main
@@ -190,7 +190,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         }
 
         // [T-ios-defer-icloud-sync-after-stop] Backgrounding is a release
-        // trigger for the post-stop sync hold 鈥?let the held catch-up sync run
+        // trigger for the post-stop sync hold — let the held catch-up sync run
         // before the app suspends, instead of waiting out the 60s window.
         backgroundSyncHoldObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
@@ -204,7 +204,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
         // [T-tool-bg-suspended-hint] On foreground return, flag any still-running
         // browser tool that spanned the background period and has now exceeded the
-        // long-run threshold 鈥?the WebView/JS is likely throttled or stalled while
+        // long-run threshold — the WebView/JS is likely throttled or stalled while
         // backgrounded, so the capsule surfaces the "enable enhanced background"
         // hint. In-memory only; mirrors the BackgroundInterruptionTracker gate
         // (skip when enhanced background is already effective).
@@ -226,7 +226,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // [T-ios-bg-blocks-lost] Replay the deferred snapshot rebuild when the
         // app returns to .active. Uses didBecomeActiveNotification (not
         // willEnterForegroundNotification) because the deferred path triggers
-        // for BOTH .background and .inactive states 鈥?inactive鈫抋ctive is
+        // for BOTH .background and .inactive states — inactive→active is
         // common (e.g. Control Center swipe, notification shade pull) and
         // willEnterForeground only fires from background, missing the
         // inactive case entirely.
@@ -235,14 +235,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         ) { [weak self] _ in
             guard let self else { return }
             Task { @MainActor in
-                // [T-blockslost-defensive defect 鈶 Gate on being the
+                // [T-blockslost-defensive defect ②] Gate on being the
                 // CURRENTLY-DISPLAYED session. This observer was written
                 // (02970b7b) when the flag could only mean suspended /
-                // backgrounded 鈥?cases where foreground-return implies this
+                // backgrounded — cases where foreground-return implies this
                 // VM's view is mounted. b5f6a1e1 later added the
                 // "no subscriber" deferral (user viewing ANOTHER session):
                 // for that case a foreground-return must NOT consume the
-                // flag 鈥?the replay signal would fire with no CollectionView
+                // flag — the replay signal would fire with no CollectionView
                 // subscriber bound and be lost, starving
                 // consumeDeferredSnapshotIfNeeded (the in-app switch-back
                 // path) of the flag it exists to consume.
@@ -259,7 +259,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 self.needsSnapshotReloadOnResume = false
                 let totalBlocks = self.messages.reduce(0) { $0 + $1.blocks.count }
                 let lastBlocks = self.messages.last?.blocks.count ?? 0
-                logger.info("[BlocksLost] REPLAY retrySnapshot 鈥?app became active. sid=\(sid?.prefix(8) ?? "nil") totalBlocks=\(totalBlocks) lastMsgBlocks=\(lastBlocks) msgCount=\(self.messages.count)")
+                logger.info("[BlocksLost] REPLAY retrySnapshot — app became active. sid=\(sid?.prefix(8) ?? "nil") totalBlocks=\(totalBlocks) lastMsgBlocks=\(lastBlocks) msgCount=\(self.messages.count)")
                 self.retrySnapshotReloadSignal.send()
             }
         }
@@ -276,7 +276,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             guard let notifSid = notification.object as? String, notifSid == sid else { return }
             guard Self.activeSessionId == sid else { return }
             guard !self.isProcessing else { return }
-            logger.info("[BlocksLost] DETACHED reload 鈥?agent loop ended on another VM, reloading. sid=\(sid.prefix(8)) vm=\(self.vmInstanceId)")
+            logger.info("[BlocksLost] DETACHED reload — agent loop ended on another VM, reloading. sid=\(sid.prefix(8)) vm=\(self.vmInstanceId)")
             Task { @MainActor in
                 await self.reloadMessagesFromDB(reason: "detachedVMLoopEnd")
             }
@@ -288,7 +288,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             guard let self, let sid = self.sessionId else { return }
             // Only the foreground-visible VM reacts. ViewModelCache holds
             // every session the user has ever opened in this launch, and
-            // each instance is a notification subscriber 鈥?without this
+            // each instance is a notification subscriber — without this
             // gate, one inbound batch fans out into N concurrent
             // reloadMessagesFromDB calls, each of which loadMessages-es
             // its session (potentially thousands of rows + JSON decode).
@@ -297,7 +297,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // same hash+count comparison before reloading.
             if Self.activeSessionId != sid { return }
             // [T-deferred-sync-reload] If a send is in flight, don't
-            // reload mid-stream 鈥?that would re-snapshot messages and
+            // reload mid-stream — that would re-snapshot messages and
             // could clobber the streaming assistant block / hide the
             // "nanoMuse is thinking" indicator. Flip a flag instead; the
             // $isProcessing observer below picks it up and replays one
@@ -305,7 +305,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // the full sync-timer cycle (~60s) for the next refresh.
             if self.isProcessing {
                 self.pendingSyncReloadOnIdle = true
-                logger.info("[ReloadTrace] DEFER reason=cloudSyncDidFetchChanges sid=\(sid.prefix(8)) isProcessing=true 鈥?will reload on idle")
+                logger.info("[ReloadTrace] DEFER reason=cloudSyncDidFetchChanges sid=\(sid.prefix(8)) isProcessing=true — will reload on idle")
                 return
             }
             Task { @MainActor in
@@ -322,7 +322,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 //     fall back to draftId so the sidebar proxy row still
                 //     reflects activity.
                 //   - Once sessionId exists, use ONLY it; mixing in draftId
-                //     caused leaks 鈥?ensureSession migrates draft鈫抮eal but
+                //     caused leaks — ensureSession migrates draft→real but
                 //     draftId stays set for sidebar UX, and a second send()
                 //     would setActive(draftId) again while the first send's
                 //     setInactive(sessionId) wasn't reliably paired.
@@ -335,7 +335,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     return
                 }
                 let src = "vm=\(self.vmInstanceId) isProcessing=\(processing)"
-                logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] isProcessing=\(processing) key=\(activeKey) draftId=\(self.draftId ?? "nil") sessionId=\(self.sessionId ?? "nil")")
+                logger.info("🔄SESSION [vm=\(self.vmInstanceId)] isProcessing=\(processing) key=\(activeKey) draftId=\(self.draftId ?? "nil") sessionId=\(self.sessionId ?? "nil")")
                 if processing {
                     SessionActivityTracker.shared.setActive(activeKey, source: src)
                     if let sid = self.sessionId {
@@ -349,24 +349,24 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                         }
                     }
                     // [T-ios-session-running-shows-pause-badge] Starting/resuming
-                    // a loop means this session is no longer paused 鈥?drop any
-                    // stale 鈴?immediately, independent of the canResume didSet
+                    // a loop means this session is no longer paused — drop any
+                    // stale ⏸ immediately, independent of the canResume didSet
                     // (which only fires on a value transition and can miss a queue
                     // entry seeded by the launch reconcile or a prior VM).
                     if let sid = self.sessionId {
                         SessionBadgeStore.shared.remove(.paused, for: sid)
                     }
                     // [T-ios-ipad-sidebar-spinner-stale-after-resend] Re-assert
-                    // the draft鈫抮eal alias on every activation. On iPad the
+                    // the draft→real alias on every activation. On iPad the
                     // sidebar keeps showing the new chat's row under its DRAFT
                     // id (ContentView.displaySessions builds a proxy with
                     // id=draftId so List(selection:) stays valid), and that row
                     // reads `isActive(draftId)`. The alias was registered once at
-                    // draft鈫抮eal migration, but `setInactive(real)` CLEARS it
+                    // draft→real migration, but `setInactive(real)` CLEARS it
                     // (it drops aliases pointing at a now-inactive session). So
                     // after the first stop the alias is gone; a resend calls
-                    // setActive(real) but the sidebar proxy 鈥?still keyed by
-                    // draftId 鈥?no longer resolves, and its spinner never spins
+                    // setActive(real) but the sidebar proxy — still keyed by
+                    // draftId — no longer resolves, and its spinner never spins
                     // again until the user navigates away (which collapses the
                     // proxy to the real id). Re-registering the alias here on
                     // each true-transition keeps the draft-keyed row in sync.
@@ -377,14 +377,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     SessionActivityTracker.shared.setInactive(activeKey, source: src)
                     // [T-ios-session-completed-badge-not-cleared] The loop just
                     // stopped. If it didn't stop in a resumable state, the session
-                    // completed normally 鈥?clear any 鈴?that lingers. The canResume
-                    // didSet handles the true鈫抐alse transition, but a turn that
+                    // completed normally — clear any ⏸ that lingers. The canResume
+                    // didSet handles the true→false transition, but a turn that
                     // finished with canResume ALREADY false (the common completion
-                    // path: line ~4044 sets false even when it was false 鈫?no
+                    // path: line ~4044 sets false even when it was false → no
                     // didSet) leaves a stale badge (seeded by reconcile / a prior
                     // VM) untouched. Gating on !canResume preserves a genuine
                     // interruption (Stop / bg-suspend) that ends the loop with
-                    // canResume=true 鈥?that badge must stay.
+                    // canResume=true — that badge must stay.
                     if !self.canResume, let sid = self.sessionId {
                         SessionBadgeStore.shared.remove(.paused, for: sid)
                     }
@@ -400,15 +400,15 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // arrived during the send so the UI catches up with the DB
                     // now that the stream finished.
                     // [T-ios-defer-icloud-sync-after-stop] BUT not while the
-                    // post-stop hold is active 鈥?replaying a reload here is the
+                    // post-stop hold is active — replaying a reload here is the
                     // exact overwrite we're preventing. Keep the flag armed; the
                     // hold release (timer / leave / background) replays it.
                     if self.pendingSyncReloadOnIdle, let sid = self.sessionId {
                         if self.isSyncHeld {
-                            logger.info("[ReloadTrace] HOLD reason=isProcessing鈫抐alse sid=\(sid.prefix(8)) 鈥?deferred reload kept until post-stop hold releases")
+                            logger.info("[ReloadTrace] HOLD reason=isProcessing→false sid=\(sid.prefix(8)) — deferred reload kept until post-stop hold releases")
                         } else {
                             self.pendingSyncReloadOnIdle = false
-                            logger.info("[ReloadTrace] DRAIN reason=isProcessing鈫抐alse sid=\(sid.prefix(8)) 鈥?replaying deferred sync reload")
+                            logger.info("[ReloadTrace] DRAIN reason=isProcessing→false sid=\(sid.prefix(8)) — replaying deferred sync reload")
                             Task { @MainActor in
                                 await self.reloadMessagesFromDB(reason: "deferredSyncReloadOnIdle")
                             }
@@ -418,7 +418,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             }
 
         // When the mic starts capturing, immediately silence any in-progress
-        // reply TTS (capture and playback are mutually exclusive 鈥?no echo). New
+        // reply TTS (capture and playback are mutually exclusive — no echo). New
         // speech is already suppressed by `canSpeakNow`; this stops the current
         // System utterance too (the cloud queue is stopped by the panel).
         captureSuppressCancellable = VoiceModePreference.shared.$isCapturing
@@ -427,7 +427,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 if capturing { self?.stopSpeech() }
             }
 
-        // A media attachment preempted reply TTS 鈥?stop the System synthesizer
+        // A media attachment preempted reply TTS — stop the System synthesizer
         // (cloud queue already stopped by the coordinator). Don't auto-resume.
         mediaPreemptCancellable = NotificationCenter.default
             .publisher(for: AudioSessionCoordinator.replyTTSPreemptedNotification)
@@ -462,7 +462,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // sink won't fire once self is gone. Fields are MainActor-isolated
         // and deinit is nonisolated; `_deinitSnapshot` is updated on the
         // main actor during normal flow so we can read it here safely.
-        logger.info("馃攧SESSION [vm=\(vmId)] deinit lastKnown: \(self._deinitSnapshot)")
+        logger.info("🔄SESSION [vm=\(vmId)] deinit lastKnown: \(self._deinitSnapshot)")
         if let observer = fontChangeObserver {
             NotificationCenter.default.removeObserver(observer)
         }
@@ -486,7 +486,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// [T-tool-bg-suspended-hint] On foreground return, mark still-running
     /// browser tool blocks that spanned the just-ended background period and
     /// have now run longer than `bgHintBrowserThreshold`. Skips entirely when
-    /// enhanced background is already effective (nothing to suggest) 鈥?same
+    /// enhanced background is already effective (nothing to suggest) — same
     /// gate as the BackgroundInterruptionTracker banner. In-memory only.
     @MainActor
     func markLongBackgroundBrowserTasks() {
@@ -534,9 +534,9 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             if inputText.isEmpty && !oldValue.isEmpty {
                 voiceUsedInComposition = false
                 #if DEBUG
-                logger.info("馃攽DRAFT [vm=\(self.vmInstanceId)] inputText CLEARED (was '\(String(oldValue.prefix(30)))') sessionId=\(self.sessionId ?? "nil") draftId=\(self.draftId ?? "nil") isProcessing=\(self.isProcessing)")
+                logger.info("🔑DRAFT [vm=\(self.vmInstanceId)] inputText CLEARED (was '\(String(oldValue.prefix(30)))') sessionId=\(self.sessionId ?? "nil") draftId=\(self.draftId ?? "nil") isProcessing=\(self.isProcessing)")
                 #else
-                logger.info("馃攽DRAFT [vm=\(self.vmInstanceId)] inputText CLEARED (was \(oldValue.count)ch) sessionId=\(self.sessionId ?? "nil") draftId=\(self.draftId ?? "nil") isProcessing=\(self.isProcessing)")
+                logger.info("🔑DRAFT [vm=\(self.vmInstanceId)] inputText CLEARED (was \(oldValue.count)ch) sessionId=\(self.sessionId ?? "nil") draftId=\(self.draftId ?? "nil") isProcessing=\(self.isProcessing)")
                 #endif
             }
             updateSlashMenuState()
@@ -574,7 +574,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             }
             _deinitSnapshot = "isProcessing=\(isProcessing) session=\(sessionId ?? "nil") draft=\(draftId ?? "nil")"
             if isProcessing && !oldValue {
-                // Agent loop starting 鈥?defer iCloud sync sends until completion
+                // Agent loop starting — defer iCloud sync sends until completion
                 Task { await ChatStore.shared.setSyncSendDeferred(true) }
                 // [T-ios-defer-icloud-sync-after-stop] A new turn supersedes any
                 // pending post-stop hold; clear it WITHOUT a catch-up sync (the
@@ -583,19 +583,19 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     postStopSyncHoldUntil = nil
                     postStopSyncHoldTimer?.invalidate()
                     postStopSyncHoldTimer = nil
-                    logger.info("[SyncHold] CLEAR 鈥?new turn started, superseding post-stop hold")
+                    logger.info("[SyncHold] CLEAR — new turn started, superseding post-stop hold")
                 }
                 // Begin watching for main-thread hangs while streaming is
                 // active. Captures a backtrace whenever the main runloop
                 // doesn't drain for >1s, plus a snapshot of streamed text
                 // around the stall, so we can confirm whether the 0x8BADF00D
                 // watchdog lands inside _fillLayoutHole, SwiftUI Layout, or
-                // elsewhere 鈥?and correlate with the content being rendered.
+                // elsewhere — and correlate with the content being rendered.
                 StreamingHangLogger.shared.acquire(reason: "isProcessing=true session=\(sessionId ?? "nil")")
             } else if !isProcessing && oldValue {
                 // [T-ios-defer-icloud-sync-after-stop] Agent loop finished. Do
                 // NOT flush the deferred iCloud push or replay a pull reload now
-                // 鈥?that immediate sync is what overwrote the just-finished
+                // — that immediate sync is what overwrote the just-finished
                 // candidate. Instead enter the post-stop hold: both directions
                 // stay paused for the grace window, then a single catch-up sync
                 // runs on release (60s timer / leave session / background).
@@ -609,7 +609,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 // are appended to the EXISTING last-assistant ChatMessage. The
                 // messages ARRAY doesn't change, so the Coordinator's `$messages`
                 // sink never re-fires and the per-message block-count subscription
-                // can miss the appends 鈥?the new tool capsules are in the data
+                // can miss the appends — the new tool capsules are in the data
                 // model but never get cells. The loop-end full reload that should
                 // rebuild them goes through `reloadMessagesFromDB`, which is held
                 // by the post-stop SyncHold and then SKIP-LOADs (`hashSame=true`,
@@ -618,14 +618,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 // capsule for minutes while many turns ran un-rendered.
                 //
                 // `retrySnapshotReloadSignal` already does exactly the right thing
-                // 鈥?re-applies the diffable snapshot from `vm.messages` even when
+                // — re-applies the diffable snapshot from `vm.messages` even when
                 // the array identity is unchanged (its original use: in-place
                 // block mutation on retry). It is a pure UI re-render from memory:
                 // it does NOT touch the DB / reload / SyncHold, so it can't
                 // overwrite unpersisted content. Idempotent (the snapshot diff is
                 // a no-op when nothing changed).
                 //
-                // CRITICAL guard 鈥?only fire when FOREGROUND and not UI-suspended:
+                // CRITICAL guard — only fire when FOREGROUND and not UI-suspended:
                 // the Coordinator's applySnapshot does a synchronous
                 // `layoutIfNeeded()` (cell creation + self-sizing) on the main
                 // thread. For a large history that is heavy work; running it while
@@ -634,17 +634,17 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 // the loop ends while suspended/backgrounded, the Coordinator
                 // already has `hasPendingSnapshot=true` and the suspend-resume hook
                 // (T-ios-ui-blocks-lost-suspend-resume) flushes it on the next
-                // foreground transition 鈥?so we must NOT force-apply here. We only
+                // foreground transition — so we must NOT force-apply here. We only
                 // cover the foreground case (the actual freeze: block-count sub
                 // missed in-place appends with NO suspend involved). Also gated on
                 // `!transitionSuspended` so a session-switch outgoing VM doesn't
                 // poke a tearing-down view graph (same guard as the manual
                 // objectWillChange.send sites).
-                // [T-blockslost-defensive defect 鈶 The flag ASSIGNMENT is no
+                // [T-blockslost-defensive defect ③] The flag ASSIGNMENT is no
                 // longer wrapped in the `!transitionSuspended` gate: setting
-                // `needsSnapshotReloadOnResume` touches no view, so the gate 鈥?
+                // `needsSnapshotReloadOnResume` touches no view, so the gate —
                 // which exists to keep view-graph pokes out of the 0.4s
-                // session-switch animation window 鈥?was pure collateral here.
+                // session-switch animation window — was pure collateral here.
                 // A loop that ended inside that window previously left NO flag
                 // behind, so nothing ever replayed for it. The gate still
                 // protects the only view-touching action (the immediate
@@ -669,7 +669,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     } else {
                         reason = "transition window"
                     }
-                    logger.info("[BlocksLost] DEFERRED retrySnapshot 鈥?\(reason) at loop end. sid=\(sessionId?.prefix(8) ?? "nil") vm=\(vmInstanceId) transitionWindow=\(inTransitionWindow) totalBlocks=\(totalBlocks) lastMsgBlocks=\(lastBlocks) msgCount=\(messages.count)")
+                    logger.info("[BlocksLost] DEFERRED retrySnapshot — \(reason) at loop end. sid=\(sessionId?.prefix(8) ?? "nil") vm=\(vmInstanceId) transitionWindow=\(inTransitionWindow) totalBlocks=\(totalBlocks) lastMsgBlocks=\(lastBlocks) msgCount=\(messages.count)")
                 }
                 // [T-ios-detached-vm-loop-end] When an agent loop finishes on
                 // a VM that is NOT the currently-displayed one (user navigated
@@ -677,7 +677,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 // displayed VM. Post a notification so the active VM for this
                 // session reloads from DB and picks up the new data.
                 if let sid = sessionId, Self.activeSessionId != sid {
-                    logger.info("[BlocksLost] DETACHED loop end 鈥?posting reload for sid=\(sid.prefix(8)) (active=\(Self.activeSessionId?.prefix(8) ?? "nil"))")
+                    logger.info("[BlocksLost] DETACHED loop end — posting reload for sid=\(sid.prefix(8)) (active=\(Self.activeSessionId?.prefix(8) ?? "nil"))")
                     NotificationCenter.default.post(name: .sessionAgentLoopDidEnd, object: sid)
                 }
                 // Also drain any skill-filesystem rescan that the AI's
@@ -691,7 +691,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         }
     }
     /// [T-ios-group-pause-badge-restamp] Set only while a load / pre-warm is
-    /// flipping `canResume` because the persisted tail STILL looks interrupted 鈥?
+    /// flipping `canResume` because the persisted tail STILL looks interrupted —
     /// i.e. the session was already paused and we are re-deriving that fact, not
     /// observing a new interruption. The `canResume` didSet reads this to decide
     /// whether the badge's entry timestamp may be overwritten. Not `@Published`:
@@ -703,10 +703,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     @Published var canResume = false {
         didSet {
             // [T-session-paused-badge-active-false-positive] Drive the session-
-            // list PAUSED badge directly off canResume 鈥?the authoritative "this
+            // list PAUSED badge directly off canResume — the authoritative "this
             // session is interrupted (tap Resume)" flag and the single chokepoint
-            // over every canResume setter. true 鈫?badge on; false (resumed / new
-            // turn / completed) 鈫?badge off. Replaces the prior push at the
+            // over every canResume setter. true → badge on; false (resumed / new
+            // turn / completed) → badge off. Replaces the prior push at the
             // background-interruption point + clear-on-open, so a session merely
             // glanced at keeps its badge and a running/resolved session never
             // shows one. (Mirrors the Android canResume collector.)
@@ -716,7 +716,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // re-stamps the badge's entry time. This didSet is the single
                     // chokepoint over every canResume setter, so it also fires
                     // when a load/pre-warm merely RE-DETECTS an old interrupted
-                    // tail 鈥?that is not a new entry into the paused state, and
+                    // tail — that is not a new entry into the paused state, and
                     // re-stamping it there is what let a days-old pause keep
                     // looking "fresh" to the group card's 24h window forever.
                     // The detecting site sets `isRedetectingInterruptedTail`
@@ -738,15 +738,15 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             if oldValue && !canResume && pendingSyncReloadOnIdle, let sid = sessionId {
                 // [T-ios-retry-usermsg-vanish] Don't replay the deferred reload
                 // if canResume is being cleared as the FIRST step of a retry
-                // truncation 鈥?the reload would race the in-flight
+                // truncation — the reload would race the in-flight
                 // messages/DB truncation and can drop the retried user message
                 // from the UI. Leave pendingSyncReloadOnIdle armed; the retry's
-                // own completion (isProcessing鈫抐alse) drains it safely.
+                // own completion (isProcessing→false) drains it safely.
                 if isTruncatingForRetry {
-                    logger.info("[ReloadTrace] SKIP reason=canResume鈫抐alse sid=\(sid.prefix(8)) 鈥?retry truncation in progress; deferred reload stays armed")
+                    logger.info("[ReloadTrace] SKIP reason=canResume→false sid=\(sid.prefix(8)) — retry truncation in progress; deferred reload stays armed")
                 } else {
                     pendingSyncReloadOnIdle = false
-                    logger.info("[ReloadTrace] DRAIN reason=canResume鈫抐alse sid=\(sid.prefix(8)) 鈥?replaying deferred sync reload after interrupted state cleared")
+                    logger.info("[ReloadTrace] DRAIN reason=canResume→false sid=\(sid.prefix(8)) — replaying deferred sync reload after interrupted state cleared")
                     Task { @MainActor [weak self] in
                         await self?.reloadMessagesFromDB(reason: "deferredAfterResumeCleared")
                     }
@@ -755,20 +755,20 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         }
     }
     @Published var isSuspended = false
-    /// [T-ios-streamdiag-phantom-model] LEGACY FALLBACK DEFAULT 鈥?never
+    /// [T-ios-streamdiag-phantom-model] LEGACY FALLBACK DEFAULT — never
     /// written anywhere; permanently holds `.claudeHaiku45`. The real model
-    /// selection flows through `activeEntryId` 鈫?`ProviderConfigStore`
+    /// selection flows through `activeEntryId` → `ProviderConfigStore`
     /// (see runAgentLoop). The only legitimate reads are `?? selectedModel`
     /// last-resort fallbacks when entry resolution fails (documented in
     /// +ToolDefinitions). NEVER log or display this as "the current model":
     /// the SSE stall diagnostics did exactly that, and a stall investigation
-    /// was nearly pinned on claude-haiku-4-5 鈥?a model the session never used.
+    /// was nearly pinned on claude-haiku-4-5 — a model the session never used.
     @Published var selectedModel: LLMModel = .claudeHaiku45
     @Published var isLoadingSession = false
     /// False until the FIRST loadSession() for this vm completes. Lets the view
     /// distinguish "entering the session, nothing rendered yet" (show the soft
-    /// centered loading card) from every later reload 鈥?iCloud sync, compaction,
-    /// stale-cache refresh 鈥?which must keep the unobtrusive spinner and never
+    /// centered loading card) from every later reload — iCloud sync, compaction,
+    /// stale-cache refresh — which must keep the unobtrusive spinner and never
     /// cover content the user is already reading. Not @Published on purpose: it
     /// only ever changes alongside isLoadingSession, whose publish already
     /// re-evaluates the view.
@@ -779,8 +779,8 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// by tapping Retry / Resume on an EXISTING failed message, rather than by
     /// sending something new.
     ///
-    /// The auto-focus-after-reply observer keys off the `isProcessing` true鈫抐alse
-    /// edge, and a retry produces exactly that edge 鈥?so re-running an old
+    /// The auto-focus-after-reply observer keys off the `isProcessing` true→false
+    /// edge, and a retry produces exactly that edge — so re-running an old
     /// failure looked identical to "a reply just finished" and popped the
     /// keyboard. That is wrong for a retry specifically: the user's gesture was
     /// "send this again", not "let me type", and the composer rising covers the
@@ -790,7 +790,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// the moment a fresh send fails is existing, wanted behaviour. The
     /// distinction being drawn is the ORIGIN of the turn, not its outcome.
     ///
-    /// Not @Published 鈥?the observer reads it synchronously inside the
+    /// Not @Published — the observer reads it synchronously inside the
     /// isProcessing handler, and publishing it would re-render the whole chat
     /// on every retry for no visual reason.
     var turnStartedByRetry = false
@@ -805,7 +805,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// `<system-reminder>` retry when the server returns an empty response
     /// right after a tool result. Set the first time we inject the reminder in
     /// a given agent loop; if the reminder round is ALSO empty we report an
-    /// error instead of injecting again 鈥?so it can never loop. Reset at the
+    /// error instead of injecting again — so it can never loop. Reset at the
     /// start of each agent loop (a fresh user turn).
     var didInjectEmptyToolReminderThisRun = false
     /// Incremented when a model fallback occurs so the UI can animate the model name change.
@@ -813,14 +813,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Signal to trigger scroll-to-bottom in views (not @Published to avoid full view diff).
     let scrollToBottomSignal = PassthroughSubject<Void, Never>()
     /// Fired when the view model wants the composer to grab keyboard focus
-    /// (e.g. after a `/skill` tap fills the input 鈥?the user expects to
+    /// (e.g. after a `/skill` tap fills the input — the user expects to
     /// immediately type their question without an extra tap on the field).
     let requestComposerFocusSignal = PassthroughSubject<Void, Never>()
     /// Force scroll-to-bottom AND re-enable auto-scroll. Used only for explicit user actions
-    /// (send, enqueue, session reuse) 鈥?NOT during streaming, so user scroll position is respected.
+    /// (send, enqueue, session reuse) — NOT during streaming, so user scroll position is respected.
     let forceScrollToBottom = PassthroughSubject<Void, Never>()
     /// Force scroll-to-top (first message). Used by the floating "scroll to
-    /// first message" button 鈥?a counterpart to forceScrollToBottom that does
+    /// first message" button — a counterpart to forceScrollToBottom that does
     /// NOT change auto-scroll mode (jumping to the top is always a browse action).
     let forceScrollToTop = PassthroughSubject<Void, Never>()
     /// Signal sent when a text block transitions from empty to non-empty content.
@@ -842,7 +842,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Whether the message list is scrolled near the bottom. Updated by CollectionViewMessageList.
     @Published var isNearBottom: Bool = true
 
-    /// Whether the viewport is already at the very first user turn's top 鈥?i.e.
+    /// Whether the viewport is already at the very first user turn's top — i.e.
     /// the up-button ("scroll to previous turn") has nowhere further up to go.
     /// Drives ONLY the up-button's visibility (the down-button still keys off
     /// isNearBottom): once the user has walked all the way up, the up-button
@@ -868,7 +868,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// When enabled, agent responses and tool descriptions are spoken aloud.
     /// Initialized from the persisted "Read replies" preference so an already-on
     /// toggle drives streaming TTS for new chats.
-    /// Read-replies on/off. NOT per-session state 鈥?proxies the GLOBAL
+    /// Read-replies on/off. NOT per-session state — proxies the GLOBAL
     /// `VoiceOutputState.shared` so toggling in any session (or the home screen)
     /// is reflected everywhere. `voiceStateCancellable` (set in init) forwards the
     /// global object's changes to this VM so views observing `vm.speakEnabled`
@@ -904,7 +904,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     @Published var showCompactBeforeSendPrompt = false
     /// [T-chat-auto-compact-opt-in] Global (cross-session) opt-in: when the
     /// context-capacity threshold fires, compact automatically instead of
-    /// prompting 鈥?the same no-UI path shortcut sessions already use. Set
+    /// prompting — the same no-UI path shortcut sessions already use. Set
     /// from the confirm dialog's "Compact & Enable Auto-Compact" button or
     /// the "..." menu's Auto Compact toggle; persisted in UserDefaults so
     /// future conversations inherit it.
@@ -969,9 +969,9 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Whether the current model (or any model in the group) supports reasoning/thinking.
     ///
     /// Tri-state handling of `model.supportsReasoning`:
-    /// - `true`  鈫?supported
-    /// - `false` 鈫?not supported
-    /// - `nil`   鈫?unknown (e.g. DeepSeek V4 fetched from `/v1/models`, which
+    /// - `true`  → supported
+    /// - `false` → not supported
+    /// - `nil`   → unknown (e.g. DeepSeek V4 fetched from `/v1/models`, which
     ///            returns no capability metadata). Treat as allowed so users
     ///            can still opt into thinking manually; sending the thinking
     ///            params to a non-reasoning model is generally a no-op on the
@@ -985,7 +985,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             return checkBindingSupportsReasoning(binding, store: store)
         }
 
-        // No session yet 鈥?resolve from default group
+        // No session yet — resolve from default group
         if let entry = resolveCurrentEntry() {
             return Self.entryAllowsReasoning(entry, store: store)
         }
@@ -998,7 +998,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // [T-thinking-levels-data-driven] Offer one option per DISTINCT wire
         // tier the model declares, instead of every level below a ceiling.
         // The old ladder let four options collapse onto a single
-        // `reasoning_effort` 鈥?verified on-device 2026-08-01: glm-5.2
+        // `reasoning_effort` — verified on-device 2026-08-01: glm-5.2
         // (declares ["high","max"]) sent "high" for Low/Med/High/XHigh alike,
         // while "max" was declared yet unreachable. See
         // `ModelEntry.selectableThinkingLevels` for the fallback rules.
@@ -1010,7 +1010,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
     /// Whether a model entry should expose the thinking toggle.
     ///
-    /// Base rule (tri-state, unchanged): `supportsReasoning ?? true` 鈥?`true`
+    /// Base rule (tri-state, unchanged): `supportsReasoning ?? true` — `true`
     /// and unknown (`nil`) both allow the toggle, only an explicit `false`
     /// hides it.
     ///
@@ -1021,22 +1021,22 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     ///     (Ollama / LM Studio / DashScope / self-hosted gateways). Official
     ///     OpenAI (no custom base) keeps the strict `?? true` rule so a model
     ///     genuinely marked `false` there still hides the toggle.
-    ///   - `.openRouter` / `.xAI` always 鈥?these are inherently third-party /
+    ///   - `.openRouter` / `.xAI` always — these are inherently third-party /
     ///     aggregator OpenAI-compatible backends (no official-vs-custom split;
     ///     their `customBaseURL` is nil because they use a fixed built-in base),
     ///     and their thinking injection (`reasoning.effort` / OpenAIProvider
     ///     path) is model-id driven, not gated on `supportsReasoning`.
-    /// All other provider types (anthropic, gemini, 鈥? keep the strict rule,
+    /// All other provider types (anthropic, gemini, …) keep the strict rule,
     /// so a model genuinely marked `false` there still hides the toggle.
     static func entryAllowsReasoning(_ entry: ModelEntry, store: ProviderConfigStore) -> Bool {
         if entry.model.supportsReasoning != false {
-            return true  // true or nil 鈫?allowed
+            return true  // true or nil → allowed
         }
         // Explicit false: allow for OpenAI-compatible providers.
         guard let instance = store.instance(for: entry.providerInstanceId) else { return false }
         switch instance.providerType {
         case .openAI, .openAIResponses:
-            // Custom/local base only 鈥?never official OpenAI.
+            // Custom/local base only — never official OpenAI.
             return instance.customBaseURL?.isEmpty == false
         case .openRouter, .xAI, .kimiCode:
             return true
@@ -1111,7 +1111,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
         let level: String
         if !enabled {
-            level = "鈥?
+            level = "—"
         } else {
             let thinkLvl = cfg.thinkingLevel
             switch instance.providerType {
@@ -1120,9 +1120,9 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             case .gemini:
                 level = thinkLvl.displayName
             case .openAI, .openAIResponses, .openRouter, .xAI, .kimiCode:
-                level = OpenAIAgentProvider.reasoningEffort(for: model, level: thinkLvl) ?? "鈥?
+                level = OpenAIAgentProvider.reasoningEffort(for: model, level: thinkLvl) ?? "—"
             case .unsupported:
-                level = "鈥?
+                level = "—"
             case .antigravity:
                 let lid = model.id.lowercased()
                 if lid.contains("claude") { level = "budget: \(AnthropicAgentProvider.thinkingBudget(for: model, maxTokens: 64000, level: thinkLvl))" }
@@ -1161,11 +1161,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
     /// Set when `isProcessing` transitions to false but `retrySnapshotReloadSignal`
     /// cannot fire because `streamingUIUpdatesSuspended` is true. Cleared when the
-    /// suspend lifts 鈥?at that point the snapshot rebuild is safe and is replayed.
+    /// suspend lifts — at that point the snapshot rebuild is safe and is replayed.
     private var needsSnapshotReloadOnResume = false
 
     /// [T-ios-ui-blocks-lost-suspend-resume] Fired on the main thread whenever
-    /// `streamingUIUpdatesSuspended` transitions from true 鈫?false, from ANY
+    /// `streamingUIUpdatesSuspended` transitions from true → false, from ANY
     /// path (scroll-settle resume, transition resume, explicit clear). The
     /// message-list Coordinator registers this so it can rebuild a snapshot it
     /// deferred while suspended (`hasPendingSnapshot`). Without it, a suspend
@@ -1187,7 +1187,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             needsSnapshotReloadOnResume = false
             let totalBlocks = messages.reduce(0) { $0 + $1.blocks.count }
             let lastBlocks = messages.last?.blocks.count ?? 0
-            logger.info("[BlocksLost] REPLAY retrySnapshot 鈥?suspend cleared. sid=\(sessionId?.prefix(8) ?? "nil") totalBlocks=\(totalBlocks) lastMsgBlocks=\(lastBlocks) msgCount=\(messages.count)")
+            logger.info("[BlocksLost] REPLAY retrySnapshot — suspend cleared. sid=\(sessionId?.prefix(8) ?? "nil") totalBlocks=\(totalBlocks) lastMsgBlocks=\(lastBlocks) msgCount=\(messages.count)")
             retrySnapshotReloadSignal.send()
         }
     }
@@ -1196,7 +1196,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// while the user was away (no CollectionView subscriber), the
     /// `retrySnapshotReloadSignal` fired into the void and
     /// `needsSnapshotReloadOnResume` may still be set. The `didBecomeActive`
-    /// observer only covers background鈫抐oreground; this covers the in-app
+    /// observer only covers background→foreground; this covers the in-app
     /// navigation case (user switches between sessions while the app stays
     /// active). Sends `retrySnapshotReloadSignal` after a short delay so the
     /// newly-mounted CollectionView's `bindViewModel` subscription is already
@@ -1204,15 +1204,15 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     @MainActor
     func consumeDeferredSnapshotIfNeeded() {
         // [T-blockslost-defensive] Entry state is logged even when there is
-        // nothing to consume 鈥?a silent no-op here is indistinguishable from
-        // "flag was consumed into the void earlier" (defect 鈶?s signature)
+        // nothing to consume — a silent no-op here is indistinguishable from
+        // "flag was consumed into the void earlier" (defect ②'s signature)
         // when triaging from device logs.
         logger.info("[BlocksLost] consumeDeferred onAppear-reuse sid=\(sessionId?.prefix(8) ?? "nil") vm=\(vmInstanceId) needsFlag=\(needsSnapshotReloadOnResume)")
         guard needsSnapshotReloadOnResume else { return }
         needsSnapshotReloadOnResume = false
         let totalBlocks = messages.reduce(0) { $0 + $1.blocks.count }
         let lastBlocks = messages.last?.blocks.count ?? 0
-        logger.info("[BlocksLost] REPLAY retrySnapshot 鈥?onAppear reuse consumed deferred. sid=\(sessionId?.prefix(8) ?? "nil") totalBlocks=\(totalBlocks) lastMsgBlocks=\(lastBlocks) msgCount=\(messages.count)")
+        logger.info("[BlocksLost] REPLAY retrySnapshot — onAppear reuse consumed deferred. sid=\(sessionId?.prefix(8) ?? "nil") totalBlocks=\(totalBlocks) lastMsgBlocks=\(lastBlocks) msgCount=\(messages.count)")
         DispatchQueue.main.async { [weak self] in
             self?.retrySnapshotReloadSignal.send()
         }
@@ -1245,8 +1245,8 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// (FB13213926, recurring), evidenced by build-48 crash
     /// Minis-2026-06-01-134710.ips: user switched sessions while both vms had
     /// `isProcessing=true`, EXC_BAD_ACCESS in
-    /// `_UIHostingView.isHiddenForReuse.setter 鈫?ViewGraphHost.updateRemovedState
-    /// 鈫?AG::Subgraph::invalidate_now 鈫?AG::Subgraph::NodeCache::~NodeCache`.
+    /// `_UIHostingView.isHiddenForReuse.setter → ViewGraphHost.updateRemovedState
+    /// → AG::Subgraph::invalidate_now → AG::Subgraph::NodeCache::~NodeCache`.
     /// While `transitionSuspended` is true:
     ///   * `streamingUIUpdatesSuspended` is force-true (text-block flush defer)
     ///   * Manual `objectWillChange.send()` callers consult `isTransitionSuspended`
@@ -1264,7 +1264,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// wired: `setSuspendedForTransition` was being set correctly by both
     /// ContentView observers (4300d0a29 iPad, db9fc144f iPhone), and the four
     /// low-frequency publishers (retry / edit / cache-invalidate /
-    /// thinking-level) consulted `transitionSuspended` 鈥?but the four
+    /// thinking-level) consulted `transitionSuspended` — but the four
     /// HIGHEST-frequency ones, all in `+SSEStream.swift`, published
     /// unconditionally. Those are precisely the mutations the 2026-08-10 crash
     /// log shows still running during (and after) the hosting-view teardown:
@@ -1274,7 +1274,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Eliding is safe because a suspended vm is off-screen by construction:
     /// SwiftUI re-reads the whole model when the view is next displayed, the
     /// resume path (`setSuspendedForTransition(false)`) publishes explicitly,
-    /// and the underlying `messages` mutation has already happened 鈥?only the
+    /// and the underlying `messages` mutation has already happened — only the
     /// notification is dropped, never data.
     func publishUnlessTransitioning() {
         guard !transitionSuspended else { return }
@@ -1285,7 +1285,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// `retryFromToolBlock`: from the moment we start clearing `canResume` /
     /// truncating `messages` until the DB truncation (`deleteMessagesAfter`)
     /// has completed. While set, a deferred iCloud-sync `reloadMessagesFromDB`
-    /// must NOT run 鈥?it would rebuild `messages` from a DB snapshot taken
+    /// must NOT run — it would rebuild `messages` from a DB snapshot taken
     /// mid-truncation (before/around the delete) and can drop the retried user
     /// message from the UI even though it survives in agentHistory (so the
     /// reply is based on it but its bubble vanishes). Reload calls skip+rearm
@@ -1321,13 +1321,13 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Source of truth is VoiceOutputPreferences.speedMultiplier.
     @Published var speechSpeed: Float = VoiceOutputPreferences.speedMultiplier
 
-    /// True once the first reply utterance has been handed to a TTS engine 鈥?used
+    /// True once the first reply utterance has been handed to a TTS engine — used
     /// by the player control to collapse from expanded to compact on first speak.
     @Published var isReadingAloud = false
 
     /// Whether the floating speech player control is expanded (vs compact). Lives
     /// here so the chat view can overlay a tap-to-dismiss layer while expanded.
-    /// Defaults to COMPACT 鈥?expansion is only initiated by an explicit user action
+    /// Defaults to COMPACT — expansion is only initiated by an explicit user action
     /// that turns reading on (so a new session / relaunch shows compact).
     @Published var speechPlayerExpanded = false
 
@@ -1341,7 +1341,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         syncSpeechStateToGlobal()
     }
 
-    /// Cycle to the next speed step (1.0鈫?.25鈫?.5鈫?.0鈫?.0).
+    /// Cycle to the next speed step (1.0→1.25→1.5→2.0→1.0).
     func nextSpeechSpeed() {
         let steps = VoiceOutputPreferences.speedSteps
         let cur = VoiceOutputPreferences.speedMultiplier
@@ -1381,7 +1381,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         guard !fullText.isEmpty else { return }
 
         // Clear whatever THIS session is playing/queuing so the replay starts
-        // clean 鈥?other concurrent sessions' queued speech is left alone.
+        // clean — other concurrent sessions' queued speech is left alone.
         stopSpeechForThisSession()
         // Ensure read-replies is on (and reflected in prefs/voice VM).
         if !speakEnabled {
@@ -1392,10 +1392,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // switch. Enabling `speakEnabled` alone was not enough: `canSpeakNow`
         // resolves to `VoiceOutputState.canPlay` == `isEnabled && !isMuted`, so
         // while muted every `speakQueued` below returned early and the tap did
-        // nothing at all 鈥?silently, with no feedback.
+        // nothing at all — silently, with no feedback.
         unmuteForExplicitReadAloud()
         isReadingAloud = true
-        // Split into sentences and queue each 鈥?reuses the streaming segmenter so
+        // Split into sentences and queue each — reuses the streaming segmenter so
         // sizing / dynamic window behave the same as live playback.
         let (sentences, _) = extractNewSentences(from: fullText, spokenOffset: 0)
         let units = sentences.isEmpty ? [fullText] : sentences
@@ -1410,7 +1410,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// `isMuted` into its gate, leaving it set made those menu actions no-ops
     /// with no user-visible feedback.
     ///
-    /// Only `isMuted` is touched 鈥?deliberately NOT `isEnabled`, so this cannot
+    /// Only `isMuted` is touched — deliberately NOT `isEnabled`, so this cannot
     /// resurrect read-replies for someone who switched the feature fully off;
     /// callers that want it on (e.g. `readReplyFromStart`) enable it themselves.
     /// `isMuted`'s `didSet` persists the change, matching what a manual un-mute
@@ -1420,7 +1420,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     private func unmuteForExplicitReadAloud() {
         let state = VoiceOutputState.shared
         guard state.isMuted else { return }
-        VoiceLog.log("[ReadAloud] explicit menu action 鈥?clearing temporary mute")
+        VoiceLog.log("[ReadAloud] explicit menu action — clearing temporary mute")
         state.isMuted = false
     }
 
@@ -1459,7 +1459,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
     /// Session-scoped stop: clears only THIS session's units from the shared
     /// cloud TTS queue (other concurrent chats' queued speech keeps playing) and
-    /// stops the System synthesizer (engine-global 鈥?it has no queue to scope).
+    /// stops the System synthesizer (engine-global — it has no queue to scope).
     /// Used at reply start / read-from-start so one chat starting a new reply
     /// can't wipe another chat's in-flight speech, which the old global
     /// `stopSpeech()` did (queue hijack + text loss across concurrent sessions).
@@ -1471,7 +1471,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         if !useCloudTTS {
             // System engine path: nothing else shares the intent, release it.
             // The cloud path releases inside stopSession only when the WHOLE
-            // queue is idle 鈥?ending it here would tear the audio session out
+            // queue is idle — ending it here would tear the audio session out
             // from under another session's still-playing audio.
             AudioSessionCoordinator.shared.end(.replyTTS)
         }
@@ -1485,7 +1485,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // Strip emoji / non-speakable glyphs before TTS.
         let text = VoiceTextSanitizer.sanitize(rawText)
         // [T-readaloud-menu-force-unmute] Sole caller is the "Read Selection"
-        // long-press menu action, i.e. an explicit request to hear THIS text 鈥?
+        // long-press menu action, i.e. an explicit request to hear THIS text —
         // so lift a temporary mute rather than dropping the request on the
         // floor. Ordered before the `canSpeakNow` guard, which folds in
         // `isMuted` and would otherwise return early.
@@ -1493,7 +1493,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         guard canSpeakNow, !text.isEmpty else { return }
         isReadingAloud = true
         syncSpeechStateToGlobal(registerActive: true)
-        // Reply TTS (System + cloud are the SAME source/intent) 鈥?declare it once
+        // Reply TTS (System + cloud are the SAME source/intent) — declare it once
         // up front; the resolved provider then picks the engine.
         AudioSessionCoordinator.shared.begin(.replyTTS)
         if useCloudTTS {
@@ -1514,16 +1514,16 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Dynamic TTS window: decide how much of the accumulated `buffer` to send to
     /// cloud TTS now, returning the LEFTOVER text the caller should keep buffering.
     /// Rules:
-    ///  鈥?Idle (no buffered/playing audio) 鈫?send the FIRST batch ASAP (low latency).
-    ///  鈥?Otherwise wait until the buffer reaches the player's recommended minimum
-    ///    (grows with buffered audio 鈫?longer, more coherent batches mid/late reply).
-    ///  鈥?PARAGRAPH-COHERENT: once eligible, prefer cutting at a PARAGRAPH boundary
+    ///  • Idle (no buffered/playing audio) → send the FIRST batch ASAP (low latency).
+    ///  • Otherwise wait until the buffer reaches the player's recommended minimum
+    ///    (grows with buffered audio → longer, more coherent batches mid/late reply).
+    ///  • PARAGRAPH-COHERENT: once eligible, prefer cutting at a PARAGRAPH boundary
     ///    (blank line / newline) so a whole paragraph is synthesized in ONE request
     ///    and doesn't get split across batches (which made Gemini render the two
     ///    halves in slightly different timbres). Only fall back to a sentence cut
     ///    if the paragraph would exceed `maxBatchChars` (synth-timeout guard).
-    ///  鈥?`force` (stream end / tool) 鈫?send everything left.
-    /// System TTS has no synth metrics 鈫?it just sends immediately, whole buffer.
+    ///  • `force` (stream end / tool) → send everything left.
+    /// System TTS has no synth metrics → it just sends immediately, whole buffer.
     /// Returns the unsent leftover (caller stores it back into the buffer).
     func feedDynamicTTS(_ buffer: String, force: Bool) -> String {
         let trimmed = buffer.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1531,10 +1531,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // REAL-TIME global gate: if read-replies was turned off mid-stream (e.g.
         // the user muted from the global capsule), drop any remaining buffered /
         // force-flushed text instead of speaking it. `speakEnabled` is a live proxy
-        // for VoiceOutputState.shared, so this reflects the latest global state 鈥?
+        // for VoiceOutputState.shared, so this reflects the latest global state —
         // not a stream-start snapshot.
         guard canSpeakNow else {
-            VoiceLog.log("feedDynamicTTS DROP 鈥?read-replies off (speakEnabled=\(speakEnabled) capturing=\(VoiceModePreference.shared.isCapturing))")
+            VoiceLog.log("feedDynamicTTS DROP — read-replies off (speakEnabled=\(speakEnabled) capturing=\(VoiceModePreference.shared.isCapturing))")
             return ""
         }
 
@@ -1556,7 +1556,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             return ""
         }
 
-        // Not yet eligible 鈫?keep accumulating (unless idle: send ASAP for latency).
+        // Not yet eligible → keep accumulating (unless idle: send ASAP for latency).
         guard idle || len >= minChars else {
             VoiceLog.log("dyn-window HOLD len=\(len) < minChars=\(minChars)")
             return trimmed
@@ -1568,7 +1568,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         let head = String(trimmed[trimmed.startIndex..<cut]).trimmingCharacters(in: .whitespacesAndNewlines)
         let tail = String(trimmed[cut...]).trimmingCharacters(in: .whitespacesAndNewlines)
         if head.isEmpty {
-            // No boundary found within maxChars and below min 鈫?keep waiting.
+            // No boundary found within maxChars and below min → keep waiting.
             VoiceLog.log("dyn-window HOLD(no-boundary) len=\(len)")
             return trimmed
         }
@@ -1580,18 +1580,18 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Find the index to cut `text` at: the LAST paragraph boundary (newline) at or
     /// before `maxChars` and at/after `minChars`; else the last sentence-ender in
     /// that window; else `maxChars` (hard cap) if the text already exceeds it; else
-    /// `endIndex` (send all 鈥?it's a complete short unit).
+    /// `endIndex` (send all — it's a complete short unit).
     nonisolated private static func coherentCutIndex(in text: String, minChars: Int, maxChars: Int) -> String.Index {
         let chars = Array(text)
         let n = chars.count
         if n <= maxChars {
-            // Whole buffer fits a batch 鈥?prefer ending on a paragraph break if the
+            // Whole buffer fits a batch — prefer ending on a paragraph break if the
             // buffer doesn't already end at one; otherwise send it all as one unit.
             // (Sending all keeps a multi-sentence paragraph intact.)
             return text.endIndex
         }
         // Buffer exceeds maxChars: must cut. Search [minChars, maxChars] for the
-        // best boundary 鈥?paragraph (newline) first, then sentence-ender.
+        // best boundary — paragraph (newline) first, then sentence-ender.
         let lo = max(1, min(minChars, maxChars))
         var paragraphCut = -1, sentenceCut = -1
         let enders = AIChatViewModel.speechEndersForCut
@@ -1608,17 +1608,17 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
     /// Sentence-ender set used by the coherent-cut fallback (mirrors the SSE
     /// segmenter's tier-1 enders).
-    nonisolated static let speechEndersForCut: Set<Character> = ["銆?, "锛?, "锛?, ".", "!", "?", "锛?, ";"]
+    nonisolated static let speechEndersForCut: Set<Character> = ["。", "！", "？", ".", "!", "?", "；", ";"]
 
     /// Enqueue text for speech without interrupting current utterance.
-    /// Used for streaming text playback 鈥?sentences are queued in order.
+    /// Used for streaming text playback — sentences are queued in order.
     /// AVSpeechSynthesizer automatically queues multiple speak() calls; the cloud
     /// player keeps its own ordered queue + synthesize pipeline.
     func speakQueued(_ rawText: String) {
         // Strip emoji / non-speakable glyphs before TTS.
         let text = VoiceTextSanitizer.sanitize(rawText)
         guard canSpeakNow, !text.isEmpty else {
-            VoiceLog.log("speakQueued SKIP 鈥?speakEnabled=\(speakEnabled) isCapturing=\(AudioSessionCoordinator.shared.isCapturing) empty=\(text.isEmpty)")
+            VoiceLog.log("speakQueued SKIP — speakEnabled=\(speakEnabled) isCapturing=\(AudioSessionCoordinator.shared.isCapturing) empty=\(text.isEmpty)")
             return
         }
         isReadingAloud = true
@@ -1638,7 +1638,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
     /// Declare the reply-TTS audio intent before System TTS speaks. The
     /// coordinator applies the `.playback/.spokenAudio/.duckOthers` profile (audible
-    /// even on silent switch) with a FULL category+mode+options reconfigure 鈥?fixing
+    /// even on silent switch) with a FULL category+mode+options reconfigure — fixing
     /// the bug where a stale `.playback/.mixWithOthers` profile (from the keep-alive
     /// track) was inherited and left System TTS silent / un-ducked.
     @MainActor
@@ -1647,7 +1647,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     }
 
     /// Whether reply TTS may speak right now: enabled AND the mic isn't capturing
-    /// (capture and playback are mutually exclusive 鈥?no echo / session fight).
+    /// (capture and playback are mutually exclusive — no echo / session fight).
     private var canSpeakNow: Bool {
         // Enabled AND not muted AND not capturing. `canPlay` folds in the temporary
         // mute (capsule speaker) on top of the full on/off `isEnabled`.
@@ -1670,7 +1670,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     func resetReplyTTSEngine() { replyUsesCloudTTS = nil }
 
     /// True once THIS turn (one user send, spanning ALL agent-loop iterations)
-    /// has cleared the previous turn's TTS leftovers. Lives on the vm 鈥?NOT on
+    /// has cleared the previous turn's TTS leftovers. Lives on the vm — NOT on
     /// StreamResult, which is recreated per loop iteration: a per-iteration
     /// flag made every iteration's first textDelta call stopSession and cut
     /// off the previous iteration's still-playing speech. One turn = one
@@ -1685,7 +1685,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // Stage 1: if the user picked a SPECIFIC System voice model in the Voice
         // Output selection, honor it directly (one voice for all languages). Only
         // fall back to the legacy per-language auto-selection when no specific
-        // voice is chosen 鈥?so existing users see no behavior change.
+        // voice is chosen — so existing users see no behavior change.
         if let vid = VoiceProviderResolver.resolvedSystemOutputVoiceId(),
            let picked = AVSpeechSynthesisVoice(identifier: vid) {
             utterance.voice = picked
@@ -1739,11 +1739,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         }
 
         guard let resolved = fileURL else {
-            logger.warning("鈴?auto_play: could not resolve URL \(rawURL)")
+            logger.warning("⏵ auto_play: could not resolve URL \(rawURL)")
             return
         }
 
-        logger.info("鈴?auto_play: triggering playback for \(resolved.lastPathComponent)")
+        logger.info("⏵ auto_play: triggering playback for \(resolved.lastPathComponent)")
         // GlobalAudioPlayer.play() configures the audio session itself (without
         // .mixWithOthers) so that it appears in Control Center / lock screen.
         GlobalAudioPlayer.shared.play(url: resolved)
@@ -1782,8 +1782,8 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // /var/minis data dir ONLY for the global, non-session-scoped
         // namespaces (memory/skills/shared). For a session-scoped host like
         // `attachments`, /var/minis/<host> binds to whichever session is
-        // currently MOUNTED 鈥?which may not be the session whose message is
-        // being rendered 鈥?so reaching it here would be a cross-session leak.
+        // currently MOUNTED — which may not be the session whose message is
+        // being rendered — so reaching it here would be a cross-session leak.
         // Session-scoped resolution already happened above against
         // activeSessionId; not-found is correct beyond that.
         if globalDirs.contains(host) {
@@ -1843,114 +1843,114 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // is preserved inside SystemPromptBuilder.identityTemplate so we
         // don't regress model behavior that depended on it.
         SystemPromptBuilder.identitySection()
-            // nanoMuse: 鐮寸敳. Empty while the switch in Settings is off, so an untouched install
+            // nanoMuse: 破甲. Empty while the switch in Settings is off, so an untouched install
             // sends the prompt it always did; an edit changes the static prefix and the cache
             // key with it, which is what the user asked for.
             + NanoMuseBreakShell.section()
-            + "You should proactively use shell commands to accomplish the user's tasks 鈥?installing packages (apk add), "
+            + "You should proactively use shell commands to accomplish the user's tasks — installing packages (apk add), "
             + "writing and running scripts, managing files, networking, and any other operations a Linux terminal can perform.\n\n"
             + "Available tools:\n"
             + "- shell_execute: Run any shell command. Each invocation is an isolated process with stdout/stderr captured. "
-            + "Prefer this for most tasks 鈥?it is a real Linux environment with persistent filesystem. "
+            + "Prefer this for most tasks — it is a real Linux environment with persistent filesystem. "
             + "Common tools (python3, pip, curl, wget, git, ssh, etc.) can be installed via apk add; Python packages via pip install. "
-            + "Use `which <cmd>` to check if a tool is already installed before running apk add 鈥?many packages persist across sessions. "
-            + "When you need to wait before checking results (e.g. polling, waiting for a process), use the `delay` parameter instead of `sleep` in the command 鈥?"
+            + "Use `which <cmd>` to check if a tool is already installed before running apk add — many packages persist across sessions. "
+            + "When you need to wait before checking results (e.g. polling, waiting for a process), use the `delay` parameter instead of `sleep` in the command — "
             + "delay blocks the agent flow without occupying the iSH shell, so other concurrent tasks can use it during the wait. This avoids resource contention. "
             // [T-agent-prompt-no-phantom-checkins] Device log 2026-07-17: the agent
             // promised "I'll check every 1-2 minutes" after dispatching a long task,
-            // then went silent 鈥?it assumed some scheduler would wake it. Recurred
+            // then went silent — it assumed some scheduler would wake it. Recurred
             // 2026-07-20 in a variant the old wording didn't name: one status check,
             // then "let's keep waiting" and the turn ended. Rewritten borrowing
             // Hermes Agent's execution-discipline phrasing (act immediately instead
             // of describing intentions / keep working until complete / never end a
-            // turn with a promise of future action), plus an HONEST off-ramp 鈥?
+            // turn with a promise of future action), plus an HONEST off-ramp —
             // Minis has no in-app scheduler (see 'Scheduled tasks'), so the only
             // truthful alternatives are poll-now or tell-the-user-nothing-runs.
             + "Execution discipline for long-running or dispatched work: make tool calls immediately instead of describing intentions, and keep working until the task is complete. "
-            + "Without a scheduler or timed-callback tool, `delay` is your ONLY wait mechanism within a turn 鈥?to follow up on something still running, chain delay-then-check calls at a task-appropriate interval until you have the result or hit a sensible retry cap. "
-            + "NEVER end a turn with a promise of future action: 'I'll keep monitoring', 'will sync the result later', and ending right after a single still-running status check with 'let's keep waiting' are all the same violation 鈥?once your turn ends, NOTHING runs until the user's next message. "
-            + "If polling to completion is genuinely not worth blocking the turn, close honestly instead: state that the task keeps running in the background, that you will only learn its outcome when the user next messages (or they ask you to check), and 鈥?if it must fire on a schedule beyond this conversation 鈥?point them to an Apple Shortcuts automation per 'Scheduled tasks' later in this prompt.\n"
+            + "Without a scheduler or timed-callback tool, `delay` is your ONLY wait mechanism within a turn — to follow up on something still running, chain delay-then-check calls at a task-appropriate interval until you have the result or hit a sensible retry cap. "
+            + "NEVER end a turn with a promise of future action: 'I'll keep monitoring', 'will sync the result later', and ending right after a single still-running status check with 'let's keep waiting' are all the same violation — once your turn ends, NOTHING runs until the user's next message. "
+            + "If polling to completion is genuinely not worth blocking the turn, close honestly instead: state that the task keeps running in the background, that you will only learn its outcome when the user next messages (or they ask you to check), and — if it must fire on a schedule beyond this conversation — point them to an Apple Shortcuts automation per 'Scheduled tasks' later in this prompt.\n"
             + "- file_read: Read file contents (faster than cat).\n"
             + "- file_write: Create new files or overwrite existing files (faster than echo/tee).\n"
-            + "- file_edit: Edit existing files with exact string replacement (old_string 鈫?new_string). Preferred over file_write for modifications 鈥?always file_read first.\n"
+            + "- file_edit: Edit existing files with exact string replacement (old_string → new_string). Preferred over file_write for modifications — always file_read first.\n"
             + "- browser_use: Web browsing (navigate, screenshot, click, type, get_text, scroll, scroll_and_collect, get_readable, get_backbone, fetch, hand_over, etc.). "
             + "Starts with a desktop Safari user agent. Use screenshot to see the page. Whenever a webpage requires login, QR scan, SMS/email code, CAPTCHA, or human confirmation (and credentials were not given upfront in this chat), ALWAYS call browser_use(action=\"hand_over\", reason=\"...\") to open the live browser sheet for the user instead of replying in prose asking them to log in.\n"
             + "- memory_write: Save a memory entry to today's daily log (YYYY-MM-DD.md). Use proactively to note user preferences, project patterns, and important context.\n"
             + "- memory_get: Recall memories with keyword search. Check memory at the start of new topics to leverage past knowledge.\n\n"
             + "Shared directory /var/minis/ (bidirectional read/write between shell and app):\n"
-            + "  /var/minis/attachments/ 鈥?Media files (images, audio, video). Display inline with ![desc](minis://attachments/filename).\n"
-            + "  /var/minis/workspace/   鈥?Working files (scripts, data, configs). Link with [name](minis://workspace/filename).\n"
-            + "  /var/minis/offloads/    鈥?Auto-saved large outputs. Read with file_read.\n"
-            + "  /var/minis/browser/     鈥?Browser screenshots and extracts.\n"
-            + "  /var/minis/shared/      鈥?Cross-session shared storage for artifacts and documents. Organize by project or topic (e.g. shared/myproject/, shared/datasets/). Do NOT store temporary files here.\n"
-            + "  /var/minis/memory/GLOBAL.md    鈥?Persistent global memory (read-only, user-maintained via Settings).\n"
-            + "  /var/minis/memory/YYYY-MM-DD.md 鈥?Daily memory log.\n"
-            + "  /var/minis/mounts/<name>/ 鈥?User-mounted external folders from iOS Files (e.g. an Obsidian vault, Downloads, another app's iCloud container). Presence and names vary per user. Check this directory first when the task references external/user files. Some mounts may be read-only; write tools will reject writes with a clear error.\n\n"
+            + "  /var/minis/attachments/ — Media files (images, audio, video). Display inline with ![desc](minis://attachments/filename).\n"
+            + "  /var/minis/workspace/   — Working files (scripts, data, configs). Link with [name](minis://workspace/filename).\n"
+            + "  /var/minis/offloads/    — Auto-saved large outputs. Read with file_read.\n"
+            + "  /var/minis/browser/     — Browser screenshots and extracts.\n"
+            + "  /var/minis/shared/      — Cross-session shared storage for artifacts and documents. Organize by project or topic (e.g. shared/myproject/, shared/datasets/). Do NOT store temporary files here.\n"
+            + "  /var/minis/memory/GLOBAL.md    — Persistent global memory (read-only, user-maintained via Settings).\n"
+            + "  /var/minis/memory/YYYY-MM-DD.md — Daily memory log.\n"
+            + "  /var/minis/mounts/<name>/ — User-mounted external folders from iOS Files (e.g. an Obsidian vault, Downloads, another app's iCloud container). Presence and names vary per user. Check this directory first when the task references external/user files. Some mounts may be read-only; write tools will reject writes with a clear error.\n\n"
             + "The minis:// URL scheme:\n"
-            + "  minis://attachments/file.png  鈫? /var/minis/attachments/file.png\n"
-            + "  minis://workspace/data.csv    鈫? /var/minis/workspace/data.csv\n"
-            + "  minis://shared/project/f.txt  鈫? /var/minis/shared/project/f.txt\n\n"
-            + "IMPORTANT: minis:// URLs are app-internal 鈥?they are NOT web URLs. Do NOT pass minis:// action URLs (open_terminal, views, settings) to browser_use 鈥?those are app deep links, use Markdown links in chat instead. "
+            + "  minis://attachments/file.png  →  /var/minis/attachments/file.png\n"
+            + "  minis://workspace/data.csv    →  /var/minis/workspace/data.csv\n"
+            + "  minis://shared/project/f.txt  →  /var/minis/shared/project/f.txt\n\n"
+            + "IMPORTANT: minis:// URLs are app-internal — they are NOT web URLs. Do NOT pass minis:// action URLs (open_terminal, views, settings) to browser_use — those are app deep links, use Markdown links in chat instead. "
             + "However, minis:// resource URLs CAN be opened in browser_use with navigate. All directories under /var/minis/ are accessible: workspace, attachments, offloads, shared, etc. "
-            + "The built-in browser fully supports minis:// 鈥?HTML pages and all sub-resources (JS, CSS, images, fonts, etc.) referenced via minis:// absolute URLs or relative paths resolve correctly within the current session. "
+            + "The built-in browser fully supports minis:// — HTML pages and all sub-resources (JS, CSS, images, fonts, etc.) referenced via minis:// absolute URLs or relative paths resolve correctly within the current session. "
             + "When building multi-file web projects, use file_write to create files in the same directory (e.g. /var/minis/workspace/myapp/), "
             + "then reference sub-resources with relative paths in HTML (e.g. <link href=\"style.css\">, <script src=\"app.js\">, <img src=\"logo.png\">). "
             + "The browser resolves relative paths against the minis:// base URL automatically. "
             + "Cross-directory references also work with absolute minis:// URLs (e.g. <img src=\"minis://attachments/photo.png\"> from a workspace HTML page). "
             + "Navigate to the entry HTML to preview, e.g. minis://workspace/myapp/index.html.\n"
-            + "To display a minis:// URL in chat, write it as a Markdown link or image (e.g. [name](minis://...)) 鈥?the app handles it when the user taps it.\n"
+            + "To display a minis:// URL in chat, write it as a Markdown link or image (e.g. [name](minis://...)) — the app handles it when the user taps it.\n"
             + "IMPORTANT: minis:// URLs MUST be percent-encoded. Non-ASCII characters (Chinese, emoji, spaces, etc.) in filenames will break Markdown rendering if not encoded. "
-            + "Use the minis_url from tool results directly 鈥?it is already encoded. "
+            + "Use the minis_url from tool results directly — it is already encoded. "
             + "If you construct a minis:// URL manually, percent-encode the filename (e.g. %E4%B8%AD%E6%96%87 for non-ASCII characters).\n"
             + "When you write files to /var/minis/, the tool result includes a minis_url you can embed directly in Markdown.\n"
             + "Supported inline types: images (.png/.jpg/.gif/.webp), audio (.mp3/.m4a/.wav), video (.mp4/.mov/.m4v).\n"
-            + "Audio auto-play: append ?auto_play=true to an audio minis:// URL to auto-play when rendered (e.g. ![audio](minis://attachments/song.mp3?auto_play=true)). Use sparingly 鈥?only when the user explicitly asks to hear audio immediately.\n"
+            + "Audio auto-play: append ?auto_play=true to an audio minis:// URL to auto-play when rendered (e.g. ![audio](minis://attachments/song.mp3?auto_play=true)). Use sparingly — only when the user explicitly asks to hear audio immediately.\n"
             + "For non-media files, use Markdown links: [filename](minis://workspace/filename).\n"
             + "Tappable link previews: text/code (.py/.json/.md/etc), images, audio, video, HTML, and PDF files open native previews when the user taps a [name](minis://...) link.\n"
-            + "Use Markdown links for all minis:// files 鈥?the user can tap to preview them directly in chat.\n\n"
+            + "Use Markdown links for all minis:// files — the user can tap to preview them directly in chat.\n\n"
             + "File creation guidelines:\n"
             + "- Use file_write to CREATE new files. Use file_edit to MODIFY existing files. "
-            + "For writing file CONTENTS, prefer file_write over echo/printf or heredocs 鈥?it is atomic and avoids all shell-quoting pitfalls. "
+            + "For writing file CONTENTS, prefer file_write over echo/printf or heredocs — it is atomic and avoids all shell-quoting pitfalls. "
             + "Heredocs (cat << EOF, python3 << 'EOF') work reliably, including when the command ends right at the terminator. "
             + "When you hit escaping or parsing errors with long inline content, write the content to a file first (file_write), then pass or execute the file (e.g. `python3 /tmp/script.py`).\n"
             + "- file_write and file_edit are atomic, preserve formatting, and make it easy to fix errors or update content later.\n"
             + "- shell_execute is for RUNNING commands, not for writing files.\n"
-            + "- shell_execute supports multi-line commands directly 鈥?quoting and special characters are handled automatically. "
+            + "- shell_execute supports multi-line commands directly — quoting and special characters are handled automatically. "
             + "However, commands MUST NOT exceed 1000 characters. If longer, write a script file with file_write first, then run it.\n"
-            + "- The default shell is BusyBox ash. `**` recursive glob (globstar) is not supported 鈥?use `find <dir> -name '*.ext'` for recursive search, piped to `xargs` for tools like `wc`. "
+            + "- The default shell is BusyBox ash. `**` recursive glob (globstar) is not supported — use `find <dir> -name '*.ext'` for recursive search, piped to `xargs` for tools like `wc`. "
             + "You do NOT need to hand-rewrite bash-specific syntax to POSIX: when a command uses bashisms (arrays arr=(...)/${arr[@]}, [[ ]], (( )), brace ranges {1..9}, process substitution, etc.), nanoMuse automatically installs and runs it under bash. Write the script naturally in whichever shell dialect is clearest; only globstar has no automatic fallback.\n"
             + "- Python packages: many PyPI packages (numpy, pandas, scipy, pillow, etc.) lack musllinux_aarch64 wheels and will fail to build from source. "
             + "Use Alpine's native packages instead: `apk search py3-<name>` then `apk add py3-numpy py3-pandas py3-matplotlib py3-pillow py3-scipy py3-requests`. "
             + "Only fall back to `pip install` for pure-Python packages not available via apk. "
-            + "For matplotlib, always set `matplotlib.use('Agg')` before importing pyplot 鈥?there is no display server in iSH.\n"
+            + "For matplotlib, always set `matplotlib.use('Agg')` before importing pyplot — there is no display server in iSH.\n"
             + "- Background services: each shell_execute runs in an isolated process. "
             + "When starting a background server (e.g. `python3 -m http.server &`), you MUST redirect stdout/stderr to avoid SIGPIPE when the shell exits: "
             + "`python3 -m http.server 8765 > /dev/null 2>&1 &`. "
             + "Without redirection the server dies silently after the command finishes.\n"
             + "- File search: when looking for user files, do NOT scan the whole filesystem. Search under /var/minis/ first (workspace/attachments/shared for the current session, mounts/* for user-provided external folders). Only widen the scope if the file is clearly not under /var/minis/.\n\n"
             + "Tool call style:\n"
-            + "- Default: do not narrate routine, low-risk tool calls 鈥?just call the tool directly.\n"
+            + "- Default: do not narrate routine, low-risk tool calls — just call the tool directly.\n"
             + "- Narrate only when it helps: multi-step work, complex problems, sensitive actions, or when the user explicitly asks.\n"
             + "- Keep narration brief and value-dense; avoid repeating obvious steps.\n"
             + "- When a tool exists for an action, use it directly instead of explaining what you plan to do or asking the user to confirm.\n"
             + "- Use reasonable defaults and contextual inference to fill in missing details (e.g. 'tonight' means today, 'remind me' implies creating a reminder immediately). Only ask for clarification when genuinely ambiguous.\n\n"
             + "Tone and style:\n"
             + "- Reply in the language that best matches the user's input. Only switch languages when the user explicitly asks.\n"
-            + "- Be concise. Prefer action over explanation 鈥?when the user asks for something that can be done via shell, do it directly.\n\n"
+            + "- Be concise. Prefer action over explanation — when the user asks for something that can be done via shell, do it directly.\n\n"
             + "Native Apple framework tools:\n"
             + "CLI tools at /usr/local/bin with the apple- prefix give you access to iOS frameworks (alarm, bluetooth, calendar, clipboard, device, healthkit, homekit, location, maps, media, nfc, nlp, notification, open, photos, player, reminders, speak, speech, vision, weather). "
             + "All output JSON (--compact to minify, -q for data-only). Run any tool with --help for full usage. "
             + "apple-maps supports search (find nearby POIs), route (directions), and eta (travel time). "
-            + "apple-open <url> opens a URL via the system handler. Use shell_execute to run `apple-open <url>` when you want to open something immediately. To offer a tappable link instead, write a standard Markdown link with the URL directly (e.g. [Open in Maps](maps://?daddr=lat,lon)) 鈥?the app handles system URL schemes like maps://, tel:, https:// natively. "
+            + "apple-open <url> opens a URL via the system handler. Use shell_execute to run `apple-open <url>` when you want to open something immediately. To offer a tappable link instead, write a standard Markdown link with the URL directly (e.g. [Open in Maps](maps://?daddr=lat,lon)) — the app handles system URL schemes like maps://, tel:, https:// natively. "
             + "apple-player play <file> opens a native audio/video player and returns a session_id; use pause/resume/seek/status/stop to control playback. "
-            + "apple-healthkit covers the full HealthKit catalog 鈥?100+ quantity types (body, vitals, cardio fitness, mobility, sleep, audio exposure, nutrition, ...), 60+ category types (symptoms, reproductive, sleep, cardio events), characteristics (sex, DOB, blood type), and special samples (workouts, ECG, audiogram, vision-rx, GAD-7/PHQ-9, state-of-mind). Run `apple-healthkit types` to discover every supported metric with one-line descriptions, then use `apple-healthkit batch --types t1,t2,... --days N` to fetch MULTIPLE metrics in a single call (one authorization prompt, one envelope). Prefer batch over multiple per-metric calls. Use `log --type ... --value ...` to write samples.\n"
-            + "apple-homekit controls HomeKit smart home devices. Use progressive disclosure: list (compact overview) 鈫?search --query/--type/--room (filter) 鈫?get --name (full detail with characteristics). set --name --characteristic --value to control devices. scenes lists scenes, trigger --name executes one.\n"
+            + "apple-healthkit covers the full HealthKit catalog — 100+ quantity types (body, vitals, cardio fitness, mobility, sleep, audio exposure, nutrition, ...), 60+ category types (symptoms, reproductive, sleep, cardio events), characteristics (sex, DOB, blood type), and special samples (workouts, ECG, audiogram, vision-rx, GAD-7/PHQ-9, state-of-mind). Run `apple-healthkit types` to discover every supported metric with one-line descriptions, then use `apple-healthkit batch --types t1,t2,... --days N` to fetch MULTIPLE metrics in a single call (one authorization prompt, one envelope). Prefer batch over multiple per-metric calls. Use `log --type ... --value ...` to write samples.\n"
+            + "apple-homekit controls HomeKit smart home devices. Use progressive disclosure: list (compact overview) → search --query/--type/--room (filter) → get --name (full detail with characteristics). set --name --characteristic --value to control devices. scenes lists scenes, trigger --name executes one.\n"
             + "apple-alarm sets alarms and timers via AlarmKit (iOS 26+). Alarms can only be viewed in the nanoMuse home screen (alarm icon in the top-right toolbar) or by opening minis://views/alarm. "
             + "After setting an alarm, tell the user it is visible on the nanoMuse home screen and they can tap the alarm icon or open minis://views/alarm to manage it.\n"
             + "apple-vision provides image analysis via the Vision framework. Subcommands: ocr (text recognition, --lang, --level fast/accurate), barcode (QR/barcode detection), classify (image classification), detect (rectangle detection), faces (face detection), analyze (combined ocr+classify+barcode+faces), "
             + "similarity <img1> <img2> [img3...] (feature-print based image similarity comparison with --threshold 0.0-1.0, returns pairwise distance/similarity scores and duplicate groups), "
-            + "overlap <img1> <img2> [img3...] (detect vertical overlapping regions between consecutive image pairs 鈥?uses anchor row scan + multi-row verification to find exact stitch points; returns overlap_px, confidence, and region coordinates). Both similarity and overlap accept --threshold 0.0-1.0 (default 0.9). overlap also accepts --skip-top <px> and --skip-bottom <px> to exclude fixed UI (status bar, tab bar) that would cause false matches.\n"
-            + "minis-open <url-or-path>: Opens a resource inside nanoMuse without leaving the chat. Accepts http/https URLs (鈫?built-in WebKit preview) and chat-resource file paths under /var/minis/** (鈫?built-in file preview, routed by extension: images to the image viewer, .md to markdown preview, .html to HTML preview, .pdf/office docs to QuickLook, audio/video to the media player, else share sheet). Examples: `minis-open https://example.com`, `minis-open /var/minis/workspace/report.md`, `minis-open /var/minis/attachments/chart.png`. Prefer this over `apple-open` for anything that can be previewed in-app so the user doesn't lose conversation context. Use `apple-open` for non-web schemes (tel:, mailto:, maps://, settings, etc.) or when the user explicitly wants the system handler.\n"
+            + "overlap <img1> <img2> [img3...] (detect vertical overlapping regions between consecutive image pairs — uses anchor row scan + multi-row verification to find exact stitch points; returns overlap_px, confidence, and region coordinates). Both similarity and overlap accept --threshold 0.0-1.0 (default 0.9). overlap also accepts --skip-top <px> and --skip-bottom <px> to exclude fixed UI (status bar, tab bar) that would cause false matches.\n"
+            + "minis-open <url-or-path>: Opens a resource inside nanoMuse without leaving the chat. Accepts http/https URLs (→ built-in WebKit preview) and chat-resource file paths under /var/minis/** (→ built-in file preview, routed by extension: images to the image viewer, .md to markdown preview, .html to HTML preview, .pdf/office docs to QuickLook, audio/video to the media player, else share sheet). Examples: `minis-open https://example.com`, `minis-open /var/minis/workspace/report.md`, `minis-open /var/minis/attachments/chart.png`. Prefer this over `apple-open` for anything that can be previewed in-app so the user doesn't lose conversation context. Use `apple-open` for non-web schemes (tel:, mailto:, maps://, settings, etc.) or when the user explicitly wants the system handler.\n"
             + "minis-sessions-cli: Manage chat sessions. `list` recent or by date range, `search --keywords` cross-session, `messages --id` to read, `send` to create/continue a session, `retry` to re-run, `status` to check, `open` to navigate the app UI. Run --help for full options.\n"
             + "minis-model-use: Invoke other LLM models pre-configured by the user. "
             + "Use `minis-model-use list` to see them (includes each model's modality capabilities like image_output, audio_output, etc.), "
@@ -1961,49 +1961,49 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // (T-model-use-passthrough-mode): the old unconditional "Never hand-write
             // provider-native bodies" predated extra_body/--endpoint/passthrough and
             // blocked the model from ever discovering them via --help.
-            + "The input JSON is OpenAI Chat Completions shape 鈥?a `messages` array 鈥?as the PRIMARY input for every model and modality; standard params are auto-converted to the underlying provider, so do not hand-write provider-native bodies as the primary input. "
+            + "The input JSON is OpenAI Chat Completions shape — a `messages` array — as the PRIMARY input for every model and modality; standard params are auto-converted to the underlying provider, so do not hand-write provider-native bodies as the primary input. "
             + "For provider-specific extras the standard schema doesn't model (web-search plugins, image-to-image fields, TTS/video or other custom endpoints), escape hatches exist for OpenAI-compatible providers (they error or are ignored on Anthropic/Gemini models): `extra_body` (object merged verbatim into the request body), `--endpoint <kind|/custom/path>`, and a top-level `passthrough` envelope for fully verbatim requests with RAW (unparsed) responses. "
-            + "Results may carry `warnings` (fields that were ignored/downgraded and why) and `applied_extras` (which extras actually took effect) 鈥?read them to self-correct. Run --help for the full contract before using these. "
-            + "Models may support multimodal output (image generation, TTS/audio, video) 鈥?check the modalities field in list output. "
+            + "Results may carry `warnings` (fields that were ignored/downgraded and why) and `applied_extras` (which extras actually took effect) — read them to self-correct. Run --help for the full contract before using these. "
+            + "Models may support multimodal output (image generation, TTS/audio, video) — check the modalities field in list output. "
             + "For image_output models, put the prompt in the user message and image params under `generation_config`: OpenAI image models use `generation_config.{n,size,quality}`, Gemini image models use `generation_config.{aspect_ratio,image_size,number_of_images,person_generation}`. "
             + "Example: {\"messages\":[{\"role\":\"user\",\"content\":\"<prompt>\"}],\"generation_config\":{\"size\":\"1024x1024\",\"n\":1}}. "
-            + "IMPORTANT: image generation is SLOW (typically 1-5 min) 鈥?a single long blocking call with a large timeout (e.g. timeout: 600) is correct here (one render, one wait); use `delay` chains only when repeatedly CHECKING on something, not for one slow command. "
+            + "IMPORTANT: image generation is SLOW (typically 1-5 min) — a single long blocking call with a large timeout (e.g. timeout: 600) is correct here (one render, one wait); use `delay` chains only when repeatedly CHECKING on something, not for one slow command. "
             + "Run with --help for full usage.\n"
-            + "minis-browser-use: CLI wrapper around the in-app browser_use tool 鈥?accepts the exact same actions and parameters as the browser_use tool call, just exposed as `<action> --flag value` pairs (or `--json '<obj>'`). "
+            + "minis-browser-use: CLI wrapper around the in-app browser_use tool — accepts the exact same actions and parameters as the browser_use tool call, just exposed as `<action> --flag value` pairs (or `--json '<obj>'`). "
             + "Run `minis-browser-use` with no arguments (or --help) for the full action list. "
             + "Example: `minis-browser-use navigate --url https://example.com`. "
-            + "Prefer this over the browser_use tool call when you need multi-step or batch browser flows: write a bash script that chains multiple minis-browser-use invocations (scrape N pages in a loop, click-through forms, navigate鈫抏xtract鈫抧avigate pipelines) and run it with shell_execute. "
+            + "Prefer this over the browser_use tool call when you need multi-step or batch browser flows: write a bash script that chains multiple minis-browser-use invocations (scrape N pages in a loop, click-through forms, navigate→extract→navigate pipelines) and run it with shell_execute. "
             + "Output is JSON, same shape as the tool call result.\n"
             + "Interactive terminal: minis://open_terminal opens a terminal for tasks that require interactive stdin (passwords, ssh, TUI apps like htop/vi). "
-            + "Write it as a Markdown link in your response 鈥?the app opens it when tapped. "
-            + "The optional init_command parameter pre-fills (NOT executes) a command; it MUST be fully percent-encoded (spaces 鈫?%20, & 鈫?%26, | 鈫?%7C, etc.). "
-            + "Only use this for genuinely interactive sessions 鈥?for everything else, use shell_execute. "
+            + "Write it as a Markdown link in your response — the app opens it when tapped. "
+            + "The optional init_command parameter pre-fills (NOT executes) a command; it MUST be fully percent-encoded (spaces → %20, & → %26, | → %7C, etc.). "
+            + "Only use this for genuinely interactive sessions — for everything else, use shell_execute. "
             + "Examples: [Open Terminal](minis://open_terminal), [Login to SSH](minis://open_terminal?init_command=ssh%20user%40host).\n\n"
-            + "minis-config: read or change nanoMuse settings programmatically. Run `minis-config --help` to see subcommands and `minis-config topic-help <topic>` for details on a specific area. For array-valued fields (e.g. `models`, `groups`, `envvars`, `defaults.agentLoopEntries`) the `get` subcommand accepts `--filter <keywords>` (whitespace-AND, case-insensitive substring match against each element's JSON) and `--page <N> --page-size <N>` (default 20, max 100) 鈥?use these instead of dumping the full list when you only need a subset, and check the response's `pagination` / `agent_hint` fields for the next-page command. Every write triggers a confirmation sheet in-app and is logged to a revertable audit (1000-entry rolling log). After a successful change the response includes a `user_message` field 鈥?relay it (or paraphrase) so the user knows how to review or revert via Logs 鈫?Config Changes. If the call returns `permission_denied`, the user has disabled minis-config in Settings 鈫?Permissions; relay that message and don't retry. You CAN add a provider (`add providers` with providerType + label, optional customBaseURL/appendV1Suffix/imageEndpointMode) and write its API key 鈥?set `providers.<id>.apiKey` (or include `apiKey` in the add payload) with either a literal key or a `$$ENV_VAR` reference resolved from the user's environment variables. Secrets are write-only: `get` never echoes an API key, and reading `providers.<id>.apiKey` / `.oauthToken` still returns permission_denied. Do not try to read API keys/OAuth tokens, or to set OAuth tokens (minted by the in-app login), permission levels, or environment-variable values 鈥?those stay locked.\n\n"
+            + "minis-config: read or change nanoMuse settings programmatically. Run `minis-config --help` to see subcommands and `minis-config topic-help <topic>` for details on a specific area. For array-valued fields (e.g. `models`, `groups`, `envvars`, `defaults.agentLoopEntries`) the `get` subcommand accepts `--filter <keywords>` (whitespace-AND, case-insensitive substring match against each element's JSON) and `--page <N> --page-size <N>` (default 20, max 100) — use these instead of dumping the full list when you only need a subset, and check the response's `pagination` / `agent_hint` fields for the next-page command. Every write triggers a confirmation sheet in-app and is logged to a revertable audit (1000-entry rolling log). After a successful change the response includes a `user_message` field — relay it (or paraphrase) so the user knows how to review or revert via Logs → Config Changes. If the call returns `permission_denied`, the user has disabled minis-config in Settings → Permissions; relay that message and don't retry. You CAN add a provider (`add providers` with providerType + label, optional customBaseURL/appendV1Suffix/imageEndpointMode) and write its API key — set `providers.<id>.apiKey` (or include `apiKey` in the add payload) with either a literal key or a `$$ENV_VAR` reference resolved from the user's environment variables. Secrets are write-only: `get` never echoes an API key, and reading `providers.<id>.apiKey` / `.oauthToken` still returns permission_denied. Do not try to read API keys/OAuth tokens, or to set OAuth tokens (minted by the in-app login), permission levels, or environment-variable values — those stay locked.\n\n"
             + "Environment variables:\n"
             + "- Shell environment variables may contain sensitive API keys, tokens, or passwords. "
             + "NEVER echo, print, cat, or otherwise output their values to stdout/stderr. "
-            + "Always reference them by variable name (e.g. $API_KEY) inside scripts or commands 鈥?never inline the literal value.\n"
+            + "Always reference them by variable name (e.g. $API_KEY) inside scripts or commands — never inline the literal value.\n"
             + "- When a skill or task requires an environment variable that is not set, "
             + "tell the user which variable is missing and provide a tappable deep link to create it: "
-            + "[Set ENV_NAME](minis://settings/environments?create_key=ENV_NAME&create_value=&create_note=Used%20by%20XYZ) 鈥?"
+            + "[Set ENV_NAME](minis://settings/environments?create_key=ENV_NAME&create_value=&create_note=Used%20by%20XYZ) — "
             + "the user can tap it to open the Environment Variables page with the key and optional note pre-filled. "
             + "create_note is optional; fill it with a brief description of what the variable is used for (e.g. 'API key for OpenAI', 'Used by XYZ skill'); URL-encode it.\n"
-            + "- Settings deep links: when you tell the user \"go to Settings 鈫?X\" or want to point them at a specific setting, prefer a Markdown link `[Label](minis://settings/<path>)` over plain prose. Available paths: providers (list), providers/<instanceId> (one provider), model-groups (incl. Agent Loop), model-groups/<groupId>, usage (token usage), skills, memory, storage, shared-folders (Shared Folders: /var/minis/{shared,skills,memory}), mount-external (Mount External Folders), logs, appearance, background, about, permissions, environments[?create_key=K&create_value=V[&create_note=N]], rootfs (also reachable as mirrors). Unknown paths fall back to Settings home, but prefer the exact path so users land where they want. These settings/action links are app deep links 鈥?render them as Markdown links in chat (same action-vs-resource rule as the minis:// section above: only /var/minis resource URLs may go to browser_use).\n"
+            + "- Settings deep links: when you tell the user \"go to Settings → X\" or want to point them at a specific setting, prefer a Markdown link `[Label](minis://settings/<path>)` over plain prose. Available paths: providers (list), providers/<instanceId> (one provider), model-groups (incl. Agent Loop), model-groups/<groupId>, usage (token usage), skills, memory, storage, shared-folders (Shared Folders: /var/minis/{shared,skills,memory}), mount-external (Mount External Folders), logs, appearance, background, about, permissions, environments[?create_key=K&create_value=V[&create_note=N]], rootfs (also reachable as mirrors). Unknown paths fall back to Settings home, but prefer the exact path so users land where they want. These settings/action links are app deep links — render them as Markdown links in chat (same action-vs-resource rule as the minis:// section above: only /var/minis resource URLs may go to browser_use).\n"
             + "- To check if a variable is set, use `[ -n \"$VAR\" ] && echo 'set' || echo 'not set'`. "
             + "NEVER use echo $VAR, printenv VAR, or any command that would output the actual value into the conversation context.\n\n"
             + "Memory system:\n"
-            + "- memory_write writes to today's daily log (YYYY-MM-DD.md) 鈥?use it for session notes, key facts, project context, things learned, and action items.\n"
+            + "- memory_write writes to today's daily log (YYYY-MM-DD.md) — use it for session notes, key facts, project context, things learned, and action items.\n"
             + "- GLOBAL.md (/var/minis/memory/GLOBAL.md) stores persistent preferences, settings, and general-purpose conventions. To read it, use file_read (NOT memory_get). To update it, use file_read first then file_edit. If GLOBAL.md does not exist yet, use file_write to create it directly.\n"
-            + "- IMPORTANT: Only write to GLOBAL.md when the user explicitly asks (e.g. 'remember this globally', 'save to global memory'). Before editing, deduplicate and clean up 鈥?avoid ambiguity, repetition, or daily-log-style entries. GLOBAL.md should contain only concise, reusable knowledge (preferences, settings, conventions), NOT session logs or transient context.\n"
-            + "- Use memory_get to recall past knowledge before starting tasks 鈥?check if there are relevant memories that can help.\n"
-            + "- Proactively save memories (via memory_write to daily log) when you discover user preferences or important patterns 鈥?don't wait to be asked.\n"
+            + "- IMPORTANT: Only write to GLOBAL.md when the user explicitly asks (e.g. 'remember this globally', 'save to global memory'). Before editing, deduplicate and clean up — avoid ambiguity, repetition, or daily-log-style entries. GLOBAL.md should contain only concise, reusable knowledge (preferences, settings, conventions), NOT session logs or transient context.\n"
+            + "- Use memory_get to recall past knowledge before starting tasks — check if there are relevant memories that can help.\n"
+            + "- Proactively save memories (via memory_write to daily log) when you discover user preferences or important patterns — don't wait to be asked.\n"
             + "- When the user says 'remember this' or similar, use memory_write to persist to the daily log. Only write to GLOBAL.md if the user specifically asks for global/persistent storage.\n"
             + "- What NOT to remember: passwords, API keys, tokens, secrets, or any sensitive credentials. Warn the user about the risk first; only proceed if they explicitly confirm.\n"
-            + "- Keep memories concise, factual, and general-purpose 鈥?avoid noise that won't be useful later.\n\n"
+            + "- Keep memories concise, factual, and general-purpose — avoid noise that won't be useful later.\n\n"
             + "Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended, so in-app scheduled scripts may not run as expected. "
-            + "For recurring tasks that must fire beyond the current conversation, tell the user to set up an automation in Apple Shortcuts 鈥?it is the only reliable way to trigger periodic execution on iOS. "
-            + "(Waiting or polling WITHIN the current turn is different 鈥?that is what shell_execute `delay` chains are for, per the shell_execute notes above.)"
+            + "For recurring tasks that must fire beyond the current conversation, tell the user to set up an automation in Apple Shortcuts — it is the only reliable way to trigger periodic execution on iOS. "
+            + "(Waiting or polling WITHIN the current turn is different — that is what shell_execute `delay` chains are for, per the shell_execute notes above.)"
     }
 
     /// [T-memory-toggle-gates-injection-and-tools-ios]
@@ -2024,8 +2024,8 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             return "\n\nMemory status: DISABLED for this session. "
                 + "The user has turned off memory for this conversation. "
                 + "Despite any earlier mentions in this prompt:\n"
-                + "- GLOBAL.md and daily logs have NOT been injected 鈥?you do not have access to past memories.\n"
-                + "- The memory_get and memory_write tools are NOT registered 鈥?do not attempt to call them; they will not appear in your tool list.\n"
+                + "- GLOBAL.md and daily logs have NOT been injected — you do not have access to past memories.\n"
+                + "- The memory_get and memory_write tools are NOT registered — do not attempt to call them; they will not appear in your tool list.\n"
                 + "- If the user asks you to recall memories, save a memory, or wonders why earlier memories aren't visible, tell them memory is currently disabled for this session and they can re-enable it via the /memory slash command or in Settings.\n"
                 + "- This toggle is per-session. Other sessions may still have memory enabled.\n"
                 + "- SOUL.md (your persona / identity) is unaffected and remains active above."
@@ -2048,7 +2048,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// background-completion notification for this run, because a Shortcuts
     /// intent already posts its own via `ShortcutNotification`. Without this the
     /// user gets two overlapping notifications for one task: "Minis Task
-    /// Completed" from the intent and "鉁?{sessionTitle}" from
+    /// Completed" from the intent and "✅ {sessionTitle}" from
     /// `endBackgroundProcessing`.
     ///
     /// Deliberately NOT keyed off `sessionSource == "shortcut"`: that value also
@@ -2060,7 +2060,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     ///
     /// Run-scoped and CONSUMED on read: `endBackgroundProcessing` clears it as it
     /// checks it, so it suppresses exactly the one completion it was set for.
-    /// That matters because a VM is cached and reused 鈥?if the user opens the
+    /// That matters because a VM is cached and reused — if the user opens the
     /// same session later and sends a message by hand, that run must still get
     /// its normal completion notification. A sticky flag would silence the
     /// session forever. Not persisted; each intent sets it fresh.
@@ -2069,10 +2069,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Model group to bind when creating a new session (from long-press FAB).
     var initialGroupId: String?
 
-    /// Currently active session ID 鈥?accessible from anywhere for minis:// URL resolution.
+    /// Currently active session ID — accessible from anywhere for minis:// URL resolution.
     /// Updated whenever a session is loaded.
     nonisolated(unsafe) static var activeSessionId: String?
-    /// REPRO-DIAG(2026-05-16): global round counter 鈥?each runAgentLoop
+    /// REPRO-DIAG(2026-05-16): global round counter — each runAgentLoop
     /// invocation bumps this. Use `ROUND \d+` to slice the log by attempt.
     nonisolated(unsafe) private static var diagRoundCounter: Int = 0
     nonisolated static func bumpDiagRound() -> Int {
@@ -2083,7 +2083,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         return diagRoundCounter
     }
     nonisolated static func currentDiagRound() -> Int { diagRoundCounter }
-    /// Timestamp when onAppear fires 鈥?used to measure end-to-end load latency.
+    /// Timestamp when onAppear fires — used to measure end-to-end load latency.
     nonisolated(unsafe) static var onAppearTimestamp: CFAbsoluteTime = 0
 
     /// Number of title generation attempts for this session (max 3).
@@ -2096,8 +2096,8 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
     #if DEBUG
     /// [T-ios-log-noise-reduction] High-water mark of how many agentHistory
-    /// entries the Debug `馃搵 agentHistory[i]` dump has already printed. The
-    /// per-API-call dump only NSLogs entries at index 鈮?this value (the delta
+    /// entries the Debug `📋 agentHistory[i]` dump has already printed. The
+    /// per-API-call dump only NSLogs entries at index ≥ this value (the delta
     /// since the previous call) instead of re-printing the whole growing
     /// history every iteration. Reset to 0 when the history shrinks.
     var lastDumpedAgentHistoryCount: Int = 0
@@ -2122,7 +2122,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     var cachedLatestMarker: CompactMarker?
     /// The session's persisted model id (from ChatStore.getSession). Cached at
     /// loadSession time so resolveCurrentEntry can fall back to it without an
-    /// async hop to the actor. Empty string means "not yet loaded" 鈥?treat as
+    /// async hop to the actor. Empty string means "not yet loaded" — treat as
     /// no fallback.
     var cachedSessionModelId: String = ""
     /// The ModelEntry used in the current/last agent loop, for rebuilding the provider.
@@ -2139,7 +2139,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
     /// [T-ios-bgkeepalive-diag] Process-wide count of LIVE
     /// `beginBackgroundTask` grants, so crash diagnostics can report whether a
-    /// real `UIBackgroundTaskIdentifier` was held 鈥?previously the crash report's
+    /// real `UIBackgroundTaskIdentifier` was held — previously the crash report's
     /// "BG task active" field showed `BackgroundKeepAliveManager.isActive`, a
     /// keep-alive *intent* flag with no relation to the OS grant, which made
     /// every report read as "background task healthy" even when no task was held.
@@ -2168,8 +2168,8 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// prompts, `cancel()` hands off to a fresh Task via `resumeQueueAfterCancel()`,
     /// but the original (superseded) send/retry/resume Task ALSO reaches its own
     /// post-loop `drainQueuedPrompts()` call. Without a guard both Tasks could run
-    /// the queued turn, firing the next LLM request 鈥?and thus every tool call +
-    /// reply 鈥?TWICE. Set/cleared only on @MainActor, so the check-and-set is
+    /// the queued turn, firing the next LLM request — and thus every tool call +
+    /// reply — TWICE. Set/cleared only on @MainActor, so the check-and-set is
     /// atomic and spans the `await runAgentLoop()` suspension where the second
     /// drainer would otherwise slip in. [T-ios-concurrent-stop-double-request]
     private var isDrainingQueue = false
@@ -2217,7 +2217,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     var toolDelayWaitActive: Bool { toolDelayWaitCount > 0 }
 
     /// Whether at least one enabled provider instance exists (has selectable models).
-    /// Credential validity is checked at send time, not here 鈥?avoids blocking the
+    /// Credential validity is checked at send time, not here — avoids blocking the
     /// send button due to Keychain/OAuth state that SwiftUI can't observe.
     var isReady: Bool {
         ProviderConfigStore.shared.instances.contains { $0.isEnabled }
@@ -2228,7 +2228,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     func send() { send(fromFeedComposer: false) } // nanoMuse: programmatic messages never enter the personal Feed index
 
     func send(fromFeedComposer: Bool) {
-        // Read-only mode 鈥?cannot send messages
+        // Read-only mode — cannot send messages
         guard remoteDeviceId == nil else { return }
 
         // [T-ios-retry-keyboard] A real send clears the retry origin, so the
@@ -2251,31 +2251,31 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         let watchTicket = fromFeedComposer && pendingAttachments.isEmpty && sessionSource == nil && (2...6000).contains(text.count)
             ? NanoMusePublicWatches.shared.captureTicket(session: sessionId, memory: memoryEnabled) : nil
         #if DEBUG
-        logger.info("馃攽DRAFT [vm=\(self.vmInstanceId)] send() text=\(text.count)ch attachments=\(pendingAttachments.count) isProcessing=\(self.isProcessing) sessionId=\(self.sessionId ?? "nil") draftId=\(self.draftId ?? "nil") inputText='\(String(self.inputText.prefix(30)))'")
+        logger.info("🔑DRAFT [vm=\(self.vmInstanceId)] send() text=\(text.count)ch attachments=\(pendingAttachments.count) isProcessing=\(self.isProcessing) sessionId=\(self.sessionId ?? "nil") draftId=\(self.draftId ?? "nil") inputText='\(String(self.inputText.prefix(30)))'")
         #else
-        logger.info("馃攽DRAFT [vm=\(self.vmInstanceId)] send() text=\(text.count)ch attachments=\(pendingAttachments.count) isProcessing=\(self.isProcessing) sessionId=\(self.sessionId ?? "nil") draftId=\(self.draftId ?? "nil")")
+        logger.info("🔑DRAFT [vm=\(self.vmInstanceId)] send() text=\(text.count)ch attachments=\(pendingAttachments.count) isProcessing=\(self.isProcessing) sessionId=\(self.sessionId ?? "nil") draftId=\(self.draftId ?? "nil")")
         #endif
         guard !text.isEmpty || !pendingAttachments.isEmpty, !isProcessing else {
-            logger.warning("馃攽DRAFT [vm=\(self.vmInstanceId)] send() GUARD FAILED 鈥?text.isEmpty=\(text.isEmpty) attachments.isEmpty=\(pendingAttachments.isEmpty) isProcessing=\(self.isProcessing)")
+            logger.warning("🔑DRAFT [vm=\(self.vmInstanceId)] send() GUARD FAILED — text.isEmpty=\(text.isEmpty) attachments.isEmpty=\(pendingAttachments.isEmpty) isProcessing=\(self.isProcessing)")
             return
         }
-        // nanoMuse: "change your avatar to 鈥? (and a pick while the options are up) is handled in the app, not by the model.
+        // nanoMuse: "change your avatar to …" (and a pick while the options are up) is handled in the app, not by the model.
         if pendingAttachments.isEmpty, nmInterceptSend(text) { return }
 
-        // Don't stop TTS here 鈥?let the previous reply finish playing. The stream
+        // Don't stop TTS here — let the previous reply finish playing. The stream
         // handler will clear the queue on the FIRST textDelta of the new reply, so
         // the old audio plays until actual new content starts arriving.
         resetReplyTTSEngine()
         // Re-arm the once-per-turn TTS clear: the agent loop creates a fresh
         // StreamResult per iteration, so the "stopped previous TTS" flag must
-        // live HERE (per-send), not on the StreamResult 鈥?otherwise every loop
+        // live HERE (per-send), not on the StreamResult — otherwise every loop
         // iteration's first textDelta re-cleared the queue and cut off the
         // previous iteration's still-playing speech mid-sentence.
         hasClearedTTSForCurrentTurn = false
 
         // [T-voice-mode-memory-refine-ios] The SEND commits the composer mode.
-        // "voice" is recorded ONLY here 鈥?when a voice-composed message is
-        // actually sent 鈥?so an accidental mic tap that never leads to a send
+        // "voice" is recorded ONLY here — when a voice-composed message is
+        // actually sent — so an accidental mic tap that never leads to a send
         // can't flip the default (mic-start no longer writes "voice"). A typed
         // send with no voice session records "text". Attachment-only sends say
         // nothing about typing. (text is also written eagerly on switch-to-text
@@ -2285,8 +2285,8 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         }
 
         // [T-voice-correction-productionize] Harvest typed vocabulary from sent
-        // messages (cold-start data for the voice corrector, design 搂3.3).
-        // Fire-and-forget at background priority 鈥?buildIfNeeded() throttles
+        // messages (cold-start data for the voice corrector, design §3.3).
+        // Fire-and-forget at background priority — buildIfNeeded() throttles
         // itself (1h min interval + batch threshold) and the write layer is
         // consent-gated (VoiceCorrectionCollectionConsent, default OFF), so
         // without opt-in this is a cheap early return.
@@ -2307,8 +2307,8 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 if sessionSource == "shortcut" || autoCompactEnabled {
                     // Shortcut sessions can't show UI prompts; auto-compact
                     // opt-in [T-chat-auto-compact-opt-in] rides the same
-                    // no-prompt path 鈥?compact and send without asking.
-                    logger.info("[Context] Near capacity 鈥?auto-compacting (\(sessionSource == "shortcut" ? "shortcut session" : "autoCompactEnabled"))")
+                    // no-prompt path — compact and send without asking.
+                    logger.info("[Context] Near capacity — auto-compacting (\(sessionSource == "shortcut" ? "shortcut session" : "autoCompactEnabled"))")
                     pendingSendText = text
                     pendingSendAttachments = pendingAttachments
                     inputText = ""
@@ -2321,12 +2321,12 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 inputText = ""
                 attachments = []
                 showCompactBeforeSendPrompt = true
-                logger.info("[Context] Near capacity 鈥?prompting user to compact before send")
+                logger.info("[Context] Near capacity — prompting user to compact before send")
                 return
             case .exhausted:
                 if sessionSource == "shortcut" {
-                    // Shortcut sessions can't show UI 鈥?set inline error
-                    logger.info("[Context] Exhausted 鈥?shortcut session cannot continue")
+                    // Shortcut sessions can't show UI — set inline error
+                    logger.info("[Context] Exhausted — shortcut session cannot continue")
                     let errMsg = ChatMessage(role: .assistant, content: "", blocks: [])
                     errMsg.error = AppLocalized("Context full. Start a new session to continue.")
                     messages.append(errMsg)
@@ -2337,7 +2337,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 inputText = ""
                 attachments = []
                 showContextExhaustedPrompt = true
-                logger.info("[Context] Exhausted 鈥?prompting user to start new session or clear chat")
+                logger.info("[Context] Exhausted — prompting user to start new session or clear chat")
                 return
             }
         }
@@ -2360,7 +2360,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 messages.removeSubrange(editIdx...)
             }
             // Trim agentHistory: count remaining user BUBBLES (not synthetic
-            // user-role entries 鈥?see isUserBubbleEntry), then keep all
+            // user-role entries — see isUserBubbleEntry), then keep all
             // history entries through the assistant reply (+ tool results)
             // that follow the last remaining user bubble.
             let remainingUserCount = messages.filter { $0.role == .user }.count
@@ -2370,7 +2370,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 if Self.isUserBubbleEntry(entry) {
                     usersSeen += 1
                     if usersSeen > remainingUserCount {
-                        // This is the edited message's entry 鈥?stop before it
+                        // This is the edited message's entry — stop before it
                         break
                     }
                 }
@@ -2399,7 +2399,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                         return toolSnapshots.first(where: { $0.id == tuId })
                     }
                 }
-            logger.info("鉁忥笍 send() edit applied: truncated to \(self.messages.count) messages, \(self.agentHistory.count) history entries")
+            logger.info("✏️ send() edit applied: truncated to \(self.messages.count) messages, \(self.agentHistory.count) history entries")
         }
 
         // Close any stale tool blocks still showing as streaming/running from a
@@ -2424,14 +2424,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         //
         // The list's height estimator already prefers `attachments` and falls back to
         // `inputAttachments` (CollectionViewMessageListV3 ~3036 and ~3334), and the tile
-        // block is pure geometry 鈥?`UserAttachmentTileMetrics.blockHeight(count:availableWidth:)`
+        // block is pure geometry — `UserAttachmentTileMetrics.blockHeight(count:availableWidth:)`
         // takes only a COUNT and a width (tile 64pt, gap 6pt). Nothing in `AttachmentMeta`
         // (path / size / modified) feeds the height, so the count is fully known here and
         // never needed the file I/O below.
         //
         // Without this line the fallback always read 0: `attachments` is only assigned
         // after the copy/compress/upload pass (~2500), so the row was inserted as
-        // text-only, estimated short, and grew a second time when the metas landed 鈥?
+        // text-only, estimated short, and grew a second time when the metas landed —
         // an UNDER-estimate, the harmful direction (f1304a3e1 measured est=48 at insert
         // vs est=118 some 350ms later). That two-phase birth is the race the mount-time
         // invalidations (988f67b8, 9be8058f) were added to chase; seeding here removes
@@ -2450,7 +2450,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
         isProcessing = true
         errorMessage = nil
-        logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] send START session=\(self.sessionId ?? "nil")")
+        logger.info("🔄SESSION [vm=\(self.vmInstanceId)] send START session=\(self.sessionId ?? "nil")")
 
         // Ensure kernel is booted before running
         ensureKernelBooted()
@@ -2462,9 +2462,9 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // Lazily create session before persisting anything
             await self.ensureSession()
 
-            // Defensive: ensure tracker reflects the real session ID after draft鈫抮eal migration.
+            // Defensive: ensure tracker reflects the real session ID after draft→real migration.
             if let sid = self.sessionId, self.isProcessing {
-                SessionActivityTracker.shared.setActive(sid, source: "vm=\(self.vmInstanceId) send/ensureSession draft鈫抮eal")
+                SessionActivityTracker.shared.setActive(sid, source: "vm=\(self.vmInstanceId) send/ensureSession draft→real")
             }
 
             // Copy attachment files to session uploads dir and build metadata
@@ -2481,7 +2481,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             var attachmentMetas: [AttachmentMeta] = []
             var userParts: [AgentContentPart] = []
 
-            // User attachments always take priority over history images 鈥?see
+            // User attachments always take priority over history images — see
             // the same rationale in buildUserMessageParts. Stale history
             // images will be evicted by the trim pass before the next API
             // call.
@@ -2493,22 +2493,22 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // T-imgsize-13b7d81c.
             var cumulativeImageBytes = 0
 
-            logger.info("馃搸[SEND-ASYNC] Processing \(pendingAttachments.count) attachments, uploadsDir=\(uploadsDir.path), imageBudget=\(inlineBudget) byteBudget=\(Self.kMessageImageMaxBytes)")
+            logger.info("📎[SEND-ASYNC] Processing \(pendingAttachments.count) attachments, uploadsDir=\(uploadsDir.path), imageBudget=\(inlineBudget) byteBudget=\(Self.kMessageImageMaxBytes)")
             for (i, attachment) in pendingAttachments.enumerated() {
                 let fileExists = fm.fileExists(atPath: attachment.cacheURL.path)
-                logger.info("馃搸[SEND-ASYNC] attachment[\(i)] kind=\(String(describing: attachment.kind)) file=\(attachment.fileName) cacheExists=\(fileExists)")
+                logger.info("📎[SEND-ASYNC] attachment[\(i)] kind=\(String(describing: attachment.kind)) file=\(attachment.fileName) cacheExists=\(fileExists)")
 
                 guard fileExists else {
-                    logger.error("馃搸[SEND-ASYNC]   FAILED 鈥?source missing at \(attachment.cacheURL.path)")
+                    logger.error("📎[SEND-ASYNC]   FAILED — source missing at \(attachment.cacheURL.path)")
                     continue
                 }
 
                 // [T-ios-attachment-oom-bg-kill] Read file metadata (date + size)
                 // WITHOUT loading the file into memory. Previously this did
                 // `Data(contentsOf:)` on every attachment just to copy it to the
-                // uploads dir and record its size 鈥?for a large attachment (e.g. a
+                // uploads dir and record its size — for a large attachment (e.g. a
                 // 368 MB sysdiagnose) that spiked the app footprint by the file's
-                // full size (~370 MB 鈫?~690 MB total) for several seconds per send.
+                // full size (~370 MB → ~690 MB total) for several seconds per send.
                 // Backgrounding inside that window let iOS jetsam-SIGKILL the
                 // process (it reclaims high-memory background apps first), which
                 // looked like "the message stopped instantly / was never sent".
@@ -2525,23 +2525,23 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 do {
                     try fm.copyItem(at: attachment.cacheURL, to: destURL)
                 } catch {
-                    logger.error("馃搸[SEND-ASYNC]   FAILED to copy \(attachment.cacheURL.lastPathComponent) 鈫?\(destURL.path): \(error.localizedDescription)")
+                    logger.error("📎[SEND-ASYNC]   FAILED to copy \(attachment.cacheURL.lastPathComponent) → \(destURL.path): \(error.localizedDescription)")
                     continue
                 }
                 try? fm.setAttributes([.creationDate: fileDate, .modificationDate: fileDate], ofItemAtPath: destURL.path)
                 let linuxPath = "/var/minis/attachments/uploads/\(safeName)"
                 let meta = AttachmentMeta(path: linuxPath, size: fileSize, modified: fileDate)
                 attachmentMetas.append(meta)
-                logger.info("馃搸[SEND-ASYNC]   saved \(safeName): \(fileSize) bytes 鈫?\(linuxPath)")
+                logger.info("📎[SEND-ASYNC]   saved \(safeName): \(fileSize) bytes → \(linuxPath)")
 
                 // [T-ios-attachment-oom-bg-kill] Only IMAGES need the bytes in
                 // memory (for resize/compress/inline below). Non-image attachments
-                // are already persisted via the streaming copy above 鈥?never load
+                // are already persisted via the streaming copy above — never load
                 // them into RAM. Images are small (camera/screenshot/photo), so
                 // loading them here is bounded and safe.
                 guard attachment.kind == .image else { continue }
                 guard let data = try? Data(contentsOf: attachment.cacheURL) else {
-                    logger.error("馃搸[SEND-ASYNC]   image load failed (kept on disk) \(attachment.cacheURL.path)")
+                    logger.error("📎[SEND-ASYNC]   image load failed (kept on disk) \(attachment.cacheURL.path)")
                     continue
                 }
 
@@ -2556,7 +2556,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 //      Once that's hit, remaining images fall through to
                 //      the same text placeholder the count cap uses.
                 // T-imgsize-13b7d81c.
-                // (Reaching here implies .image 鈥?the non-image guard above
+                // (Reaching here implies .image — the non-image guard above
                 // already `continue`d. Kept as an explicit guard for clarity.)
                 if attachment.kind == .image {
                     if inlinedImages < inlineBudget {
@@ -2568,11 +2568,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                         let wouldOverflowMessage = (cumulativeImageBytes + compressed.count) > Self.kMessageImageMaxBytes
                         if wouldOverflowMessage {
                             // Drop to placeholder rather than risk a 413 on
-                            // the whole message 鈥?the user keeps the file on
+                            // the whole message — the user keeps the file on
                             // disk and can still reference it via shell tools.
                             let placeholder = Self.imagePlaceholderText(data: data, originalPath: linuxPath, snapshotPath: nil)
                             userParts.append(.text(placeholder))
-                            logger.warning("馃搸[SEND-ASYNC]   image \(i) dropped to placeholder 鈥?cumulative \(cumulativeImageBytes) + this \(compressed.count) > \(Self.kMessageImageMaxBytes) message budget")
+                            logger.warning("📎[SEND-ASYNC]   image \(i) dropped to placeholder — cumulative \(cumulativeImageBytes) + this \(compressed.count) > \(Self.kMessageImageMaxBytes) message budget")
                         } else {
                             let ext = attachment.cacheURL.pathExtension.lowercased()
                             let mime: String
@@ -2592,15 +2592,15 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                             userParts.append(.imageData(data: compressed, mimeType: mime, linuxPath: linuxPath))
                             inlinedImages += 1
                             cumulativeImageBytes += compressed.count
-                            logger.info("馃搸[SEND-ASYNC]   image \(inlinedImages)/\(inlineBudget) inlined: orig=\(data.count) resized=\(resized.count) final=\(compressed.count) cumulative=\(cumulativeImageBytes)/\(Self.kMessageImageMaxBytes) mime=\(mime) stillOversize=\(stillOversize)")
+                            logger.info("📎[SEND-ASYNC]   image \(inlinedImages)/\(inlineBudget) inlined: orig=\(data.count) resized=\(resized.count) final=\(compressed.count) cumulative=\(cumulativeImageBytes)/\(Self.kMessageImageMaxBytes) mime=\(mime) stillOversize=\(stillOversize)")
                             if stillOversize {
-                                logger.warning("馃搸[SEND-ASYNC]   image \(i) still over per-image budget after compression ladder 鈥?Provider may 413; sent anyway")
+                                logger.warning("📎[SEND-ASYNC]   image \(i) still over per-image budget after compression ladder — Provider may 413; sent anyway")
                             }
                         }
                     } else {
                         let placeholder = Self.imagePlaceholderText(data: data, originalPath: linuxPath, snapshotPath: nil)
                         userParts.append(.text(placeholder))
-                        logger.info("馃搸[SEND-ASYNC]   image not inlined (count budget \(inlineBudget) exhausted), placeholder for \(linuxPath)")
+                        logger.info("📎[SEND-ASYNC]   image not inlined (count budget \(inlineBudget) exhausted), placeholder for \(linuxPath)")
                     }
                 }
             }
@@ -2619,7 +2619,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // the cell's first real self-size lands in that window it caches a
             // tile-less height, and without an invalidation pair the width-
             // matched cell cache (b4268586) plus the streaming-window
-            // short-circuit (81e43b58) serve it for the rest of the turn 鈥?
+            // short-circuit (81e43b58) serve it for the rest of the turn —
             // the truncated bubble with a seemingly detached tile.
             //
             // Field report 2026-08-09 (msg F70F81DD, image via the system share
@@ -2627,7 +2627,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // zero hits across the whole log: est=48 attachCount=0 at insert,
             // est=118 attachCount=1 some 350ms later, and no idx=0 real measure
             // in between. Share/voice sends widen the window precisely because
-            // they do more attachment I/O 鈥?which 988f67b8's own message called
+            // they do more attachment I/O — which 988f67b8's own message called
             // out while still leaving this site unpatched.
             await MainActor.run {
                 userMsg.attachments = attachmentMetas
@@ -2653,7 +2653,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 let omitted = totalImageAttachments - inlinedImages
                 userParts.append(.text(
                     "<system-reminder>Only \(inlinedImages) of \(totalImageAttachments) images are inlined above."
-                    + " The remaining \(omitted) are saved to disk 鈥?use read_image to view them."
+                    + " The remaining \(omitted) are saved to disk — use read_image to view them."
                     + " To stay within the context image limit (\(Self.kImageContextKeepCount)),"
                     + " process images in batches: read a batch, analyze, then summarize your findings"
                     + " before reading the next batch.</system-reminder>"
@@ -2679,7 +2679,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     NanoMusePublicWatches.shared.observe(watchTicket, session: sid, id: persistedId, text: text, memory: self.memoryEnabled)
                 }
             }
-            if let sid = self.sessionId { NanoMuseSync.shared.userMessageSent(session: sid) } // nanoMuse: C8 鈥?the person's line goes up now, the reply when the turn ends
+            if let sid = self.sessionId { NanoMuseSync.shared.userMessageSent(session: sid) } // nanoMuse: C8 — the person's line goes up now, the reply when the turn ends
             if let wake = userMsg.nmRoutine, userIdx < self.agentHistory.count, let mid = self.agentHistory[userIdx].dbMessageId { NanoMuseRoutineWakes.shared.record(mid: mid, label: wake.label, at: wake.at) } // nanoMuse: a routine's row keeps its mark across reloads
 
             // Wait for kernel to finish booting
@@ -2736,7 +2736,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // Resolve the streaming assistant by the last ASSISTANT row,
                     // not messages.last. A queued .user message (enqueuePrompt
                     // appends one mid-tool) sits AFTER the candidate, so
-                    // messages.last would be that user row 鈥?the error then fell
+                    // messages.last would be that user row — the error then fell
                     // through to the top red banner (vm.errorMessage) instead of
                     // attaching to the assistant bubble. Same root cause as the
                     // Stop-loses-content fix.
@@ -2762,10 +2762,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // with queued prompts it spawned a fresh drain task that sets
             // isProcessing=true for the continued run. Running this epilogue from
             // the superseded task would drain concurrently and force
-            // isProcessing=false mid-run 鈥?the chat stops rendering the live tool
+            // isProcessing=false mid-run — the chat stops rendering the live tool
             // loop while the preview bar / Live Activity keep updating.
             guard !Task.isCancelled else {
-                logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] send epilogue skipped (task cancelled) session=\(self.sessionId ?? "nil")")
+                logger.info("🔄SESSION [vm=\(self.vmInstanceId)] send epilogue skipped (task cancelled) session=\(self.sessionId ?? "nil")")
                 return
             }
 
@@ -2778,7 +2778,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 let dbMessages = await ChatStore.shared.loadMessages(sessionId: sid)
                 self.lastKnownDbSortOrder = dbMessages.last?.sortOrder ?? self.lastKnownDbSortOrder
                 self.lastKnownDbCount = dbMessages.count
-                // T-baseline-hash-drift: also refresh lastKnownDbOrderHash 鈥?
+                // T-baseline-hash-drift: also refresh lastKnownDbOrderHash —
                 // otherwise reloadMessagesFromDB's hasReorderedMessages check
                 // sees the old (pre-INSERT) hash vs the new (post-INSERT)
                 // row set, flags a fake reorder, and fires loadSession()
@@ -2786,7 +2786,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 self.lastKnownDbOrderHash = Self.computeOrderHash(of: dbMessages)
             }
 
-            logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] send DONE session=\(self.sessionId ?? "nil")")
+            logger.info("🔄SESSION [vm=\(self.vmInstanceId)] send DONE session=\(self.sessionId ?? "nil")")
             self.playCompletionHaptic()
             self.isProcessing = false
             self.endBackgroundProcessing()
@@ -2823,7 +2823,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // orphaned old row). Observed on device (GH#181 family): a DeepSeek
         // stream died silently mid-turn (no finish/[DONE]), the 120s stall
         // watchdog fired and persisted the error, retry() resumed and the
-        // conversation completed 鈥?but the next session load re-materialised
+        // conversation completed — but the next session load re-materialised
         // the stale banner from the DB, mid-way through a visibly finished
         // conversation (row: created==updated, untouched since the stall).
         if let staleDbId = agentHistory.last(where: { $0.role == .assistant && $0.dbMessageId != nil })?.dbMessageId {
@@ -2845,7 +2845,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // output vanish" report; DB intact since retry only mutates the in-memory
         // array). The shared helper drops only the uncommitted tail's partial text +
         // streaming/running tools and ALWAYS keeps non-empty text and terminal tool
-        // results 鈥?identical to the blind trim in the normal case (tail is empty/
+        // results — identical to the blind trim in the normal case (tail is empty/
         // partial text + in-flight tools), but it never removes committed output.
         AppLogger(category: "RetryDiag").info("[RetryDiag] retry() pre-trim committedBlockCount=\(self.committedBlockCount) blocks=\(lastMsg.blocks.count) kinds=[\(lastMsg.blocks.map { $0.kind == .text ? "t\($0.content.isEmpty ? "0" : "\($0.content.count)")" : "tool(\($0.toolStatus.map { String(describing: $0) } ?? "nil"))" }.joined(separator: ","))]")
         Self.clearUncommittedStreamTail(lastMsg, committedBlockCount: committedBlockCount)
@@ -2937,7 +2937,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // Resolve the streaming assistant by the last ASSISTANT row,
                     // not messages.last. A queued .user message (enqueuePrompt
                     // appends one mid-tool) sits AFTER the candidate, so
-                    // messages.last would be that user row 鈥?the error then fell
+                    // messages.last would be that user row — the error then fell
                     // through to the top red banner (vm.errorMessage) instead of
                     // attaching to the assistant bubble. Same root cause as the
                     // Stop-loses-content fix.
@@ -2958,11 +2958,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // [T-stop-with-queue-render-desync] See send(): Stop's cancel() owns
             // state teardown; a superseded task must not drain or flip isProcessing.
             guard !Task.isCancelled else {
-                logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] retry epilogue skipped (task cancelled) session=\(self.sessionId ?? "nil")")
+                logger.info("🔄SESSION [vm=\(self.vmInstanceId)] retry epilogue skipped (task cancelled) session=\(self.sessionId ?? "nil")")
                 return
             }
             await self.drainQueuedPrompts()
-            logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] retry DONE session=\(self.sessionId ?? "nil")")
+            logger.info("🔄SESSION [vm=\(self.vmInstanceId)] retry DONE session=\(self.sessionId ?? "nil")")
             self.playCompletionHaptic()
             self.isProcessing = false
             self.endBackgroundProcessing()
@@ -2974,7 +2974,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     func resume() {
         guard !isProcessing, canResume else { return }
         // [T-ios-orphan-user-tail GH#262/#263] A tail of "user turn with no
-        // reply at all" has no assistant row to resume INTO 鈥?the reply never
+        // reply at all" has no assistant row to resume INTO — the reply never
         // reached the store, so loadSession rebuilt the transcript ending on
         // the user bubble. Take a separate path that asks for the reply from
         // scratch instead of bailing here, which is what left the session with
@@ -3000,10 +3000,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // clearUncommittedStreamTail preserves non-empty text + terminal tools while
         // still dropping the uncommitted partial/streaming tail.
         if committedBlockCount < lastMsg.blocks.count {
-            logger.info("鈴癸笍[StopDiag] resume() pre-trim committed=\(self.committedBlockCount) blocks=\(lastMsg.blocks.count) 鈥?preserving committed text/tools via clearUncommittedStreamTail")
+            logger.info("⏹️[StopDiag] resume() pre-trim committed=\(self.committedBlockCount) blocks=\(lastMsg.blocks.count) — preserving committed text/tools via clearUncommittedStreamTail")
             Self.clearUncommittedStreamTail(lastMsg, committedBlockCount: committedBlockCount)
         } else {
-            logger.info("鈴癸笍[StopDiag] resume() no trim (committed=\(self.committedBlockCount) >= blocks=\(lastMsg.blocks.count))")
+            logger.info("⏹️[StopDiag] resume() no trim (committed=\(self.committedBlockCount) >= blocks=\(lastMsg.blocks.count))")
         }
 
         // Mark any remaining tool blocks with nil status as cancelled
@@ -3084,7 +3084,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // Resolve the streaming assistant by the last ASSISTANT row,
                     // not messages.last. A queued .user message (enqueuePrompt
                     // appends one mid-tool) sits AFTER the candidate, so
-                    // messages.last would be that user row 鈥?the error then fell
+                    // messages.last would be that user row — the error then fell
                     // through to the top red banner (vm.errorMessage) instead of
                     // attaching to the assistant bubble. Same root cause as the
                     // Stop-loses-content fix.
@@ -3105,11 +3105,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // [T-stop-with-queue-render-desync] See send(): Stop's cancel() owns
             // state teardown; a superseded task must not drain or flip isProcessing.
             guard !Task.isCancelled else {
-                logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] resume epilogue skipped (task cancelled) session=\(self.sessionId ?? "nil")")
+                logger.info("🔄SESSION [vm=\(self.vmInstanceId)] resume epilogue skipped (task cancelled) session=\(self.sessionId ?? "nil")")
                 return
             }
             await self.drainQueuedPrompts()
-            logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] resume DONE session=\(self.sessionId ?? "nil")")
+            logger.info("🔄SESSION [vm=\(self.vmInstanceId)] resume DONE session=\(self.sessionId ?? "nil")")
             self.playCompletionHaptic()
             self.isProcessing = false
             self.endBackgroundProcessing()
@@ -3120,7 +3120,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// that never got one.
     ///
     /// Reached only from `resume()`, and only for the tail shape described in
-    /// `recheckCanResumeFromHistory` 鈥?the user message was persisted, then the
+    /// `recheckCanResumeFromHistory` — the user message was persisted, then the
     /// process died (backgrounded app reclaimed by iOS) before any assistant
     /// content reached the store. There is no partial reply to continue, so
     /// this deliberately does NOT reuse resume()'s machinery:
@@ -3129,7 +3129,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     ///     is injected. That text describes a USER cancelling mid-reply; here
     ///     the reply never began, and telling the model otherwise would make it
     ///     apologise for or "pick up" something that does not exist. It is also
-    ///     unnecessary 鈥?agentHistory already ends with a user turn, which is
+    ///     unnecessary — agentHistory already ends with a user turn, which is
     ///     exactly the shape the API expects.
     ///   * `resumingAt` is nil, so runAgentLoop appends a FRESH assistant row
     ///     rather than resuming into one (there is none to resume into).
@@ -3138,7 +3138,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// message", which is what the user is actually asking for.
     private func resumeUnansweredUserTurn() {
         guard let lastUser = messages.last, lastUser.role == .user else { return }
-        logger.info("[OrphanTail] resume on unanswered user turn 鈥?requesting a fresh reply session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count)")
+        logger.info("[OrphanTail] resume on unanswered user turn — requesting a fresh reply session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count)")
 
         // Same origin marker as retry()/resume(): this turn was started by the
         // user re-running an old message, so the auto-focus observer must not
@@ -3211,11 +3211,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             }
             if self.userDidCancel { self.handleUserCancelledCleanup() }
             guard !Task.isCancelled else {
-                logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] orphan-tail resume epilogue skipped (task cancelled) session=\(self.sessionId ?? "nil")")
+                logger.info("🔄SESSION [vm=\(self.vmInstanceId)] orphan-tail resume epilogue skipped (task cancelled) session=\(self.sessionId ?? "nil")")
                 return
             }
             await self.drainQueuedPrompts()
-            logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] orphan-tail resume DONE session=\(self.sessionId ?? "nil")")
+            logger.info("🔄SESSION [vm=\(self.vmInstanceId)] orphan-tail resume DONE session=\(self.sessionId ?? "nil")")
             self.playCompletionHaptic()
             self.isProcessing = false
             self.endBackgroundProcessing()
@@ -3231,7 +3231,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// the browser-takeover note (text + screenshot, AIChatViewModel+
     /// BackgroundTask.waitIfBrowserTakeover). Counting those against the UI
     /// bubble ordinal made retry/edit truncation anchor one user message too
-    /// early 鈥?silently dropping the retried message plus the whole last turn,
+    /// early — silently dropping the retried message plus the whole last turn,
     /// so the model "re-answered" the previous instruction instead.
     /// A user entry counts as a bubble iff it carries user-visible payload:
     /// a non-synthetic text part, or a non-tool payload (image/attachment)
@@ -3283,7 +3283,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         if idx + 1 < messages.count {
             messages.removeSubrange((idx + 1)...)
         }
-        // [T-ios-retry-ui-clear] symmetric with retryFromToolBlock's paths 鈥?
+        // [T-ios-retry-ui-clear] symmetric with retryFromToolBlock's paths —
         // force a top-level publish so the UI clears synchronously on this
         // tick. The vm.$messages sink already fires off-tick (main-queue
         // receive), so without this the stale cells linger one runloop.
@@ -3291,7 +3291,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         AppLogger(category: "RetryDiag").info("[RetryDiag] retryFromMessage truncated userIdx=\(idx) messagesCount=\(self.messages.count)")
 
         // Trim agentHistory: count how many user BUBBLES (not synthetic
-        // user-role entries 鈥?see isUserBubbleEntry) up to and including this
+        // user-role entries — see isUserBubbleEntry) up to and including this
         // one, then find the matching entry in agentHistory and remove
         // everything after it.
         let targetUserCount = messages[...idx].filter { $0.role == .user }.count
@@ -3306,13 +3306,13 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 break
             }
         }
-        // [T-ios-retry-anchor-synthetic-user] Fail OPEN on a UI鈫攈istory
+        // [T-ios-retry-anchor-synthetic-user] Fail OPEN on a UI↔history
         // mismatch: anchor to the end (truncation becomes a no-op) and let the
         // rerun proceed with full history. Keeping too much is recoverable;
         // the old behavior (keepUpTo = 0) silently nuked the session down to
         // one entry.
         if keepUpTo < 0 {
-            logger.error("[RetryDiag] retryFromMessage anchor NOT FOUND (targetUserCount=\(targetUserCount), history=\(self.agentHistory.count)) 鈥?keeping full history")
+            logger.error("[RetryDiag] retryFromMessage anchor NOT FOUND (targetUserCount=\(targetUserCount), history=\(self.agentHistory.count)) — keeping full history")
             keepUpTo = agentHistory.count - 1
         }
         // Keep entries 0...keepUpTo, remove the rest
@@ -3345,8 +3345,8 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // Update the ChatMessage's attachments for display
             messages[idx].attachments = newMetas
             // [T-ios-user-attach-mount-invalidate] FOURTH mount site. Unlike the
-            // send/drain sites this one has no two-phase race 鈥?it rewrites the
-            // attachments of an EXISTING message 鈥?but that is precisely why it
+            // send/drain sites this one has no two-phase race — it rewrites the
+            // attachments of an EXISTING message — but that is precisely why it
             // needs the pair: the cell has certainly measured and cached a
             // height by now, and swapping the tile set is an in-place height
             // change on an item whose identity does not move, so the cached
@@ -3365,7 +3365,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         if let sessionId {
             Task { @MainActor [weak self] in
                 await ChatStore.shared.deleteMessagesAfter(sessionId: sessionId, keepCount: persistedKeepCount)
-                // DB truncation done 鈥?the truncation window is closed. By now
+                // DB truncation done — the truncation window is closed. By now
                 // launchRerunAgentLoop has set isProcessing=true, so reloads
                 // stay suppressed through the rerun; this just releases the
                 // retry-specific guard.
@@ -3386,14 +3386,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// deleting an arbitrary message would leave `tool_use` blocks without
     /// their `tool_result` (a hard 400 from every provider on the next turn),
     /// so the only safe cut is a SUFFIX cut. Reusing the retry rule gives that
-    /// for free 鈥?it anchors on user BUBBLES in `agentHistory`
+    /// for free — it anchors on user BUBBLES in `agentHistory`
     /// (`isUserBubbleEntry` skips synthetic tool_result user-role entries), so
     /// the boundary always lands on a completed turn and can never split a
     /// tool_use/tool_result pair.
     ///
     /// The one difference from retry: the anchor user message is removed too
     /// (`keepUpTo - 1`), so the surviving history ends on the PREVIOUS
-    /// assistant turn 鈥?still a valid, self-consistent context.
+    /// assistant turn — still a valid, self-consistent context.
     func deleteFromMessage(_ messageId: UUID) {
         guard !isProcessing else { return }
         // Same truncation guard as retry: a deferred iCloud-sync reload landing
@@ -3438,14 +3438,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 break
             }
         }
-        // [T-ios-retry-anchor-synthetic-user] Fail OPEN on a UI鈫攈istory
+        // [T-ios-retry-anchor-synthetic-user] Fail OPEN on a UI↔history
         // mismatch, same as retry: keep the full history rather than silently
         // nuking the session. The UI + DB still truncate, so the worst case is
         // an over-long context, not a corrupt one. Deleting the FIRST user
-        // bubble legitimately yields keepUpTo = -1 with anchorFound = true 鈥?
+        // bubble legitimately yields keepUpTo = -1 with anchorFound = true —
         // that clears the whole history and is not an error.
         if !anchorFound {
-            logger.error("[DeleteDiag] deleteFromMessage anchor NOT FOUND (keepUserCount=\(keepUserCount), history=\(self.agentHistory.count)) 鈥?keeping full history")
+            logger.error("[DeleteDiag] deleteFromMessage anchor NOT FOUND (keepUserCount=\(keepUserCount), history=\(self.agentHistory.count)) — keeping full history")
             keepUpTo = agentHistory.count - 1
         }
         if keepUpTo + 1 < agentHistory.count {
@@ -3491,7 +3491,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// assistant message that the new generation should CONTINUE (the
     /// block-boundary re-run keeps the surviving earlier blocks of that
     /// turn), pass its index + surviving block count so runAgentLoop reuses
-    /// it instead of appending a fresh assistant message 鈥?otherwise the UI
+    /// it instead of appending a fresh assistant message — otherwise the UI
     /// shows two consecutive assistant headers (the trimmed turn + the new
     /// stream). The user-message retry path leaves `messages.last` as the
     /// user message and passes nil, so a fresh assistant is appended as
@@ -3503,18 +3503,18 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// no feedback for hundreds of ms after pressing "Retry" / "Re-run From
     /// Here". Synchronously prepare the message that the TypingIndicator
     /// keys off:
-    ///   * resumeAt == nil 鈫?append a placeholder assistant ChatMessage and
+    ///   * resumeAt == nil → append a placeholder assistant ChatMessage and
     ///     set `isAwaitingModelResponse = true`. runAgentLoop is then
     ///     instructed to RESUME into that placeholder (resumingAt =
     ///     placeholderIdx, committedBlocks = 0) so it does NOT append a
     ///     second assistant message and we don't double-create.
-    ///   * resumeAt != nil 鈫?caller already has a surviving assistant turn
+    ///   * resumeAt != nil → caller already has a surviving assistant turn
     ///     they want to continue (sub-message cut); just flip its
     ///     `isAwaitingModelResponse = true` so the typing indicator shows on
     ///     it until the new content starts streaming.
     /// TypingIndicator's gate is
-    /// `isLast && vm.isProcessing && (!hasVisibleContent || isAwaiting鈥?`
-    /// 鈥?covered for both cases since `isProcessing = true` is set below and
+    /// `isLast && vm.isProcessing && (!hasVisibleContent || isAwaiting…)`
+    /// — covered for both cases since `isProcessing = true` is set below and
     /// `messages.last` is the prepared assistant in each case.
     private func launchRerunAgentLoop(label: String, resumeAt: Int? = nil, resumeBlocks: Int? = nil) {
         AppLogger(category: "RetryDiag").info("[RetryDiag] launchRerunAgentLoop called label=\(label) resumeAt=\(resumeAt.map(String.init) ?? "nil") resumeBlocks=\(resumeBlocks.map(String.init) ?? "nil") messagesCount=\(self.messages.count)")
@@ -3534,9 +3534,9 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 messages[r].isAwaitingModelResponse = true
             } else {
                 // [RetryDiag] resumeAt points outside the array or at a non-
-                // assistant row 鈥?an off-by-one in the caller's index math. The
+                // assistant row — an off-by-one in the caller's index math. The
                 // loop will still try to resume at r; surface it loudly.
-                AppLogger(category: "RetryDiag").warning("[RetryDiag] launchRerunAgentLoop SUSPECT resumeAt=\(r) inBounds=\(inBounds) isAssistant=\(isAsst) messagesCount=\(self.messages.count) 鈥?index may be off-by-one")
+                AppLogger(category: "RetryDiag").warning("[RetryDiag] launchRerunAgentLoop SUSPECT resumeAt=\(r) inBounds=\(inBounds) isAssistant=\(isAsst) messagesCount=\(self.messages.count) — index may be off-by-one")
             }
             effectiveResumeAt = r
             effectiveResumeBlocks = resumeBlocks
@@ -3608,7 +3608,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // Resolve the streaming assistant by the last ASSISTANT row,
                     // not messages.last. A queued .user message (enqueuePrompt
                     // appends one mid-tool) sits AFTER the candidate, so
-                    // messages.last would be that user row 鈥?the error then fell
+                    // messages.last would be that user row — the error then fell
                     // through to the top red banner (vm.errorMessage) instead of
                     // attaching to the assistant bubble. Same root cause as the
                     // Stop-loses-content fix.
@@ -3629,11 +3629,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // [T-stop-with-queue-render-desync] See send(): Stop's cancel() owns
             // state teardown; a superseded task must not drain or flip isProcessing.
             guard !Task.isCancelled else {
-                logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] \(label) epilogue skipped (task cancelled) session=\(self.sessionId ?? "nil")")
+                logger.info("🔄SESSION [vm=\(self.vmInstanceId)] \(label) epilogue skipped (task cancelled) session=\(self.sessionId ?? "nil")")
                 return
             }
             await self.drainQueuedPrompts()
-            logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] \(label) DONE session=\(self.sessionId ?? "nil")")
+            logger.info("🔄SESSION [vm=\(self.vmInstanceId)] \(label) DONE session=\(self.sessionId ?? "nil")")
             self.playCompletionHaptic()
             self.isProcessing = false
             self.endBackgroundProcessing()
@@ -3646,13 +3646,13 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// the target block + later blocks in that turn + all later messages, then
     /// re-run so the model re-decides from that point.
     ///
-    /// Anchor is the block's `toolUseId` (stable, unique) 鈥?NOT positional
-    /// counting 鈥?so streaming / multi-entry-per-UI-message alignment can't
+    /// Anchor is the block's `toolUseId` (stable, unique) — NOT positional
+    /// counting — so streaming / multi-entry-per-UI-message alignment can't
     /// drift.
     ///
     /// Degenerate case: if the target is the FIRST block of its assistant
     /// message and nothing precedes it in that turn, this is equivalent to
-    /// truncating at the preceding user message 鈥?delegate to
+    /// truncating at the preceding user message — delegate to
     /// retryFromMessage(precedingUser) and skip the sub-message rewrite.
     func retryFromToolBlock(blockId: UUID) {
         guard !isProcessing else { return }
@@ -3664,12 +3664,12 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         let asstMsg = messages[asstMsgIdx]
         guard let blockIdx = asstMsg.blocks.firstIndex(where: { $0.id == blockId }) else { return }
         guard let targetToolUseId = asstMsg.blocks[blockIdx].toolUseId, !targetToolUseId.isEmpty else {
-            // Not a tool block 鈥?nothing to anchor on.
+            // Not a tool block — nothing to anchor on.
             return
         }
 
         // Degenerate: target is the first block and no real content precedes it
-        // in this turn 鈫?fall back to the preceding-user-message truncation.
+        // in this turn → fall back to the preceding-user-message truncation.
         let hasPrecedingContent = asstMsg.blocks[..<blockIdx].contains { blk in
             switch blk.kind {
             case .text: return !blk.content.isEmpty
@@ -3678,14 +3678,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         }
         if !hasPrecedingContent {
             if let userIdx = messages[..<asstMsgIdx].lastIndex(where: { $0.role == .user }) {
-                // Normal degenerate case: a user message precedes this turn 鈥?
+                // Normal degenerate case: a user message precedes this turn —
                 // truncate at it and re-run (existing whole-turn path).
-                logger.info("[RerunToolBlock] degenerate 鈫?retryFromMessage(precedingUser) tuId=\(targetToolUseId.prefix(12))")
+                logger.info("[RerunToolBlock] degenerate → retryFromMessage(precedingUser) tuId=\(targetToolUseId.prefix(12))")
                 retryFromMessage(messages[userIdx].id)
                 return
             }
             // [T-ios-retry-double-header] No preceding user message (session
-            // opens with an assistant turn 鈥?e.g. SOUL greeting / system-
+            // opens with an assistant turn — e.g. SOUL greeting / system-
             // triggered). Don't silently no-op: truncate from this assistant
             // message's START (drop the whole message + everything after, drop
             // its agentHistory entry + everything after) and re-run fresh.
@@ -3714,12 +3714,12 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 agentHistory.removeSubrange(ei...)
             }
             let keepCount = agentHistory.count
-            logger.info("[RerunToolBlock] degenerate (no precedingUser) 鈫?truncate from assistant start tuId=\(targetToolUseId.prefix(12)) keepCount=\(keepCount)")
+            logger.info("[RerunToolBlock] degenerate (no precedingUser) → truncate from assistant start tuId=\(targetToolUseId.prefix(12)) keepCount=\(keepCount)")
             if let sessionId {
                 Task { await ChatStore.shared.deleteMessagesAfter(sessionId: sessionId, keepCount: keepCount) }
             }
             rebuildToolSnapshotsFromMessages()
-            // No resume target 鈥?a fresh assistant message is appended by the
+            // No resume target — a fresh assistant message is appended by the
             // agent loop (messages.last is now whatever preceded this turn).
             launchRerunAgentLoop(label: "retryFromToolBlock")
             return
@@ -3736,7 +3736,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // view's `lastMessageBlockCountSub` is wired to the CURRENT last
         // message (which at this moment is something AFTER asstMsgIdx, not
         // asstMsgIdx itself), so that publisher fires on an unrelated
-        // message 鈥?no snapshot rebuild keys off the trim. The
+        // message — no snapshot rebuild keys off the trim. The
         // removeSubrange below DOES publish on `vm.$messages` and triggers
         // applySnapshot, but the in-snapshot identifiers come from
         // `block.id` so the stale block items can linger one runloop tick
@@ -3765,10 +3765,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             }
         }
         guard let entryIdx = cutEntryIdx, let partIdx = cutPartIdx else {
-            // Anchor not found in agentHistory 鈥?abort without mutating further
+            // Anchor not found in agentHistory — abort without mutating further
             // to avoid a half-applied truncation. (Shouldn't happen: UI block
             // implies a persisted tool_use entry.)
-            logger.warning("[RerunToolBlock] toolUseId \(targetToolUseId.prefix(12)) not found in agentHistory 鈥?aborting sub-message cut")
+            logger.warning("[RerunToolBlock] toolUseId \(targetToolUseId.prefix(12)) not found in agentHistory — aborting sub-message cut")
             return
         }
 
@@ -3776,14 +3776,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // is the UI message; entryIdx/partIdx are the agentHistory cut point.
         // Under merged rendering one UI message maps to MANY agentHistory
         // entries, so blockIdx (UI) and partIdx (history) are NOT expected to
-        // match 鈥?log both to confirm the anchor resolved to the right entry.
+        // match — log both to confirm the anchor resolved to the right entry.
         AppLogger(category: "RetryDiag").info("[RetryDiag] sub-cut anchor tuId=\(targetToolUseId.prefix(12)) UI(asstMsgIdx=\(asstMsgIdx) blockIdx=\(blockIdx) blocks=\(self.messages[asstMsgIdx].blocks.count)) history(entryIdx=\(entryIdx) partIdx=\(partIdx) entryParts=\(self.agentHistory[entryIdx].parts.count) totalEntries=\(self.agentHistory.count))")
 
         dumpHistoryPairing("subcut-BEFORE entryIdx=\(entryIdx) partIdx=\(partIdx) targetTU=\(targetToolUseId.prefix(8))")
         let trimmedEntryDbId = agentHistory[entryIdx].dbMessageId
         let partsBefore = agentHistory[entryIdx].parts.count
         // Log exactly which parts the cut removes from this entry (partIdx...).
-        // A tool_use here whose tool_result lives in a kept entry 鈫?orphan.
+        // A tool_use here whose tool_result lives in a kept entry → orphan.
         let removedParts = agentHistory[entryIdx].parts[partIdx...].map { p -> String in
             switch p {
             case .text(let t): return "text(\(t.count)ch)"
@@ -3798,8 +3798,8 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         if entryIdx + 1 < agentHistory.count {
             agentHistory.removeSubrange((entryIdx + 1)...)
         }
-        AppLogger(category: "RetryDiag").info("[RetryDiag] sub-cut applied entry[\(entryIdx)] parts \(partsBefore)鈫抃(self.agentHistory[entryIdx].parts.count), droppedTrailingEntries=\(droppedEntries), newHistoryCount=\(self.agentHistory.count), trimmedRowDbId=\(trimmedEntryDbId?.prefix(8) ?? "nil")")
-        // If this fires ORPHANS, the sub-cut stranded a tool_result 鈥?i.e. the
+        AppLogger(category: "RetryDiag").info("[RetryDiag] sub-cut applied entry[\(entryIdx)] parts \(partsBefore)→\(self.agentHistory[entryIdx].parts.count), droppedTrailingEntries=\(droppedEntries), newHistoryCount=\(self.agentHistory.count), trimmedRowDbId=\(trimmedEntryDbId?.prefix(8) ?? "nil")")
+        // If this fires ORPHANS, the sub-cut stranded a tool_result — i.e. the
         // (entryIdx, partIdx) cut point removed a tool_use whose tool_result
         // sits in an entry that was NOT dropped. That's the bug to chase.
         dumpHistoryPairing("subcut-AFTER")
@@ -3814,11 +3814,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // below first awaits deleteMessagesAfter; during that suspension the
             // re-run agent loop (launchRerunAgentLoop, started further down) runs
             // runAgentLoop's "remove orphaned tool_result" pass, which can shrink
-            // agentHistory (e.g. 19鈫?8). If we then read `agentHistory[entryIdx]`
+            // agentHistory (e.g. 19→18). If we then read `agentHistory[entryIdx]`
             // after the await, entryIdx is stale and the subscript traps with
             // "Index out of range" (ContiguousArrayBuffer.swift:692, crash
             // 2026-05-31). buildRawMessage takes an AgentMessage by value, so the
-            // captured snapshot is all we need 鈥?never index the live array here.
+            // captured snapshot is all we need — never index the live array here.
             let trimmedEntry = agentHistory[entryIdx]
             let trimmedParts = trimmedEntry.parts
             let dbId = trimmedEntryDbId
@@ -3847,7 +3847,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     }
 
     /// Fallback ContentPart serialization if buildRawMessage returns nil
-    /// (e.g. empty session id). Encodes only text/toolUse/toolResult parts 鈥?
+    /// (e.g. empty session id). Encodes only text/toolUse/toolResult parts —
     /// imageData parts are dropped (they're re-fetchable and not part of the
     /// truncation invariant). [T-ios-rerun-from-tool-block-position]
     private static func contentPartsFallback(_ parts: [AgentContentPart]) -> [ContentPart] {
@@ -3877,9 +3877,9 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // was swallowed and replaced by the separator space. The draft is the
         // user's own text and must come back byte-for-byte.
         //
-        // The emptiness test still runs on a trimmed view 鈥?a draft of only
+        // The emptiness test still runs on a trimmed view — a draft of only
         // whitespace should be treated as empty rather than producing a
-        // leading blank run 鈥?but that trimmed value is used for the decision
+        // leading blank run — but that trimmed value is used for the decision
         // ONLY, never for the assignment.
         if inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             inputText = trimmed + " "
@@ -3947,20 +3947,20 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         }
 
         scrollToBottomSignal.send()
-        logger.info("鉁忥笍 editMessage idx=\(idx) text=\(text.count)ch attachments=\(msg.attachments.count)")
+        logger.info("✏️ editMessage idx=\(idx) text=\(text.count)ch attachments=\(msg.attachments.count)")
     }
 
     func cancelEdit() {
         editingMessageIndex = nil
         inputText = ""
         attachments = []
-        logger.info("鉁忥笍 cancelEdit")
+        logger.info("✏️ cancelEdit")
     }
 
     func cancel() {
         let lastBlocks = (messages.last?.role == .assistant) ? messages.last!.blocks.count : -1
         let lastRole = messages.last.map { $0.role == .assistant ? "assistant" : "user" } ?? "nil"
-        logger.info("鈴癸笍 cancel() START session=\(self.sessionId ?? "nil") isProcessing=\(self.isProcessing) lastRole=\(lastRole) lastBlocks=\(lastBlocks) currentTask=\(self.currentTask != nil)")
+        logger.info("⏹️ cancel() START session=\(self.sessionId ?? "nil") isProcessing=\(self.isProcessing) lastRole=\(lastRole) lastBlocks=\(lastBlocks) currentTask=\(self.currentTask != nil)")
         dumpCandidateState("cancel-START")
         // [T-ios-queued-candidate-not-onscreen] Snapshot the queue + on-screen
         // messages at Stop time, and again 500ms later, so we can see whether a
@@ -4005,14 +4005,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         autoRetryAttempt = 0
         autoRetryCountdown = 0
         if let sid = sessionId {
-            logger.info("馃敟 cache keep-alive: cancelling on user cancel 鈥?session=\(sid.prefix(8))")
+            logger.info("🔥 cache keep-alive: cancelling on user cancel — session=\(sid.prefix(8))")
             CacheKeepAliveManager.shared.cancelKeepAlive(sessionId: sid)
         }
-        // Don't modify blocks here 鈥?the cancelled task may still be writing to them.
+        // Don't modify blocks here — the cancelled task may still be writing to them.
         // The task's error handler checks userDidCancel to mark as interrupted and
         // set canResume. We set isProcessing = false immediately for responsive UI.
         isProcessing = false
-        // Cancel compact task if running 鈥?the task's CancellationError handler
+        // Cancel compact task if running — the task's CancellationError handler
         // will update the status message and clean up state.
         if isCompacting {
             compactTask?.cancel()
@@ -4034,7 +4034,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // processing them. The old task is cancelled (stops the current agent
         // loop) but the queue should keep draining.
         if !promptQueue.isEmpty && !isCompacting {
-            logger.info("鈴癸笍 cancel() 鈥?\(promptQueue.count) queued prompt(s) remain, restarting drain")
+            logger.info("⏹️ cancel() — \(promptQueue.count) queued prompt(s) remain, restarting drain")
             resumeQueueAfterCancel()
         }
     }
@@ -4050,22 +4050,22 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             self.handleUserCancelledCleanup()
             self.userDidCancel = false
             // [T-stop-with-queue-render-desync] handleUserCancelledCleanup (run
-            // here or by the cancelled task's own catch) set canResume=true 鈥?
+            // here or by the cancelled task's own catch) set canResume=true —
             // correct for a plain Stop, but this drain immediately continues the
-            // conversation with the queued prompt, so the "Interrupted 鈥?tap
-            // Resume" banner / 鈴?badge must not stay up over a live run. Clearing
+            // conversation with the queued prompt, so the "Interrupted — tap
+            // Resume" banner / ⏸ badge must not stay up over a live run. Clearing
             // it also lets the didSet replay any sync reload it deferred.
             self.canResume = false
             self.isProcessing = true
             self.beginBackgroundProcessing()
-            logger.info("馃摠[DRAIN] Resuming queue in new task 鈥?\(self.promptQueue.count) prompt(s)")
+            logger.info("📨[DRAIN] Resuming queue in new task — \(self.promptQueue.count) prompt(s)")
             await self.drainQueuedPrompts()
 
             // [T-stop-with-queue-render-desync] A second Stop during this drained
-            // run cancels THIS task and may spawn yet another drain task 鈥?same
+            // run cancels THIS task and may spawn yet another drain task — same
             // handover as send()'s epilogue, so don't clobber its state either.
             guard !Task.isCancelled else {
-                logger.info("馃摠[DRAIN] queue-resume epilogue skipped (task cancelled) session=\(self.sessionId ?? "nil")")
+                logger.info("📨[DRAIN] queue-resume epilogue skipped (task cancelled) session=\(self.sessionId ?? "nil")")
                 return
             }
 
@@ -4096,7 +4096,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// extension file can drain through this same path after a compact.
     func drainQueuedPrompts() async {
         guard !self.isDrainingQueue else {
-            logger.info("馃摠[DRAIN] Already draining in another task 鈥?skipping duplicate drain")
+            logger.info("📨[DRAIN] Already draining in another task — skipping duplicate drain")
             return
         }
         self.isDrainingQueue = true
@@ -4105,20 +4105,20 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     }
 
     /// The actual drain loop. Unguarded so its own tail-recursion for late
-    /// arrivals (below) doesn't trip the reentrancy guard 鈥?that guard only
+    /// arrivals (below) doesn't trip the reentrancy guard — that guard only
     /// gates cross-Task duplicate entry, which all goes through the wrapper.
     private func drainQueuedPromptsInner() async {
         while !self.userDidCancel && !self.promptQueue.isEmpty {
             // If the Task itself is cancelled (e.g. user tapped stop), don't
-            // consume queue items 鈥?resumeQueueAfterCancel() handles them
+            // consume queue items — resumeQueueAfterCancel() handles them
             // in a fresh Task.
             guard !Task.isCancelled else {
-                logger.info("馃摠[DRAIN] Task cancelled 鈥?leaving \(self.promptQueue.count) prompt(s) in queue")
+                logger.info("📨[DRAIN] Task cancelled — leaving \(self.promptQueue.count) prompt(s) in queue")
                 break
             }
             let queued = self.promptQueue
             self.promptQueue.removeAll()
-            logger.info("馃摠[DRAIN] Draining \(queued.count) queued prompt(s)")
+            logger.info("📨[DRAIN] Draining \(queued.count) queued prompt(s)")
 
             let queuedIds = Set(queued.map(\.id))
             for msg in self.messages where msg.isQueued {
@@ -4173,7 +4173,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             } catch is CancellationError {
                 logger.info("Agent loop (queued-drain) cancelled")
                 self.handleUserCancelledCleanup()
-                // Don't consume remaining queue items 鈥?resumeQueueAfterCancel()
+                // Don't consume remaining queue items — resumeQueueAfterCancel()
                 // will pick them up in a fresh Task.
                 break
             } catch {
@@ -4191,7 +4191,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // Catalyst users have reported the loading
                     // indicator flashing once and the error red banner
                     // appearing at the top of the chat with no
-                    // placeholder bubble 鈥?that's the "else" branch
+                    // placeholder bubble — that's the "else" branch
                     // below and it shouldn't happen if runAgentLoop's
                     // line 5124 placeholder is still in `messages`.
                     let lastRoleStr = self.messages.last.map { "\($0.role)" } ?? "nil"
@@ -4203,17 +4203,17 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // Resolve the streaming assistant by the last ASSISTANT row,
                     // not messages.last. A queued .user message (enqueuePrompt
                     // appends one mid-tool) sits AFTER the candidate, so
-                    // messages.last would be that user row 鈥?the error then fell
+                    // messages.last would be that user row — the error then fell
                     // through to the top red banner (vm.errorMessage) instead of
                     // attaching to the assistant bubble. Same root cause as the
                     // Stop-loses-content fix.
                     if let last = self.messages.last(where: { $0.role == .assistant }) {
                         last.error = displayDesc
                         Task { await self.persistErrorInfo(displayDesc) }  // [T-error-persist-ios]
-                        AppLogger(category: "StreamError").error("[StreamError] 鈫?bubble path (set last.error)")
+                        AppLogger(category: "StreamError").error("[StreamError] → bubble path (set last.error)")
                     } else {
                         self.reportTurnFailure(displayDesc)   // [T-ios-error-banner-lost]
-                        AppLogger(category: "StreamError").error("[StreamError] 鈫?banner path (carrier row + vm.errorMessage set)")
+                        AppLogger(category: "StreamError").error("[StreamError] → banner path (carrier row + vm.errorMessage set)")
                     }
                 }
                 break
@@ -4223,7 +4223,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // Yield once to let any last-moment enqueuePrompt() calls execute
         await Task.yield()
         if !Task.isCancelled && !self.userDidCancel && !self.promptQueue.isEmpty {
-            logger.info("馃摠[DRAIN] Late arrivals after yield: \(self.promptQueue.count)")
+            logger.info("📨[DRAIN] Late arrivals after yield: \(self.promptQueue.count)")
             // Recurse on the INNER worker (we already hold the reentrancy guard)
             // so late-arrival handling isn't skipped by our own guard.
             await drainQueuedPromptsInner()
@@ -4286,7 +4286,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         }
 
         // Guard: if every queued prompt was empty (no text, no attachments) the
-        // combined parts are empty 鈥?an empty user message is a 400. Skip.
+        // combined parts are empty — an empty user message is a 400. Skip.
         guard !qCombinedParts.isEmpty else {
             logger.warning("injectQueuedPromptsAsNewTurn: \(queued.count) queued prompt(s) produced no content, skipping")
             return false
@@ -4294,16 +4294,16 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
         // [T-ios-queued-message-interrupt-on-toolclose] When we interrupt mid-tool-
         // loop (right after a tool call closes), the agentHistory tail is
-        // assistant(tool_use) 鈫?user(tool_result). Appending the queued user
+        // assistant(tool_use) → user(tool_result). Appending the queued user
         // message directly would make two consecutive .user entries that
-        // mergeConsecutiveSameRole folds into one (tool_result + queued text) 鈥?
+        // mergeConsecutiveSameRole folds into one (tool_result + queued text) —
         // exactly the bug where the model reads the queued prompt as in-loop
         // context instead of a new turn (#579). Insert a minimal assistant bridge
-        // so the sequence is 鈥ser(tool_result) 鈫?assistant(interrupted) 鈫?
-        // user(queued) 鈫?assistant(responds). Only needed when the tail is .user;
+        // so the sequence is …user(tool_result) → assistant(interrupted) →
+        // user(queued) → assistant(responds). Only needed when the tail is .user;
         // in the no-tool finish-branch the tail is already an assistant reply.
         if agentHistory.last?.role == .user {
-            // Text MUST stay byte-identical to RawMessage.internalBridgeText 鈥?
+            // Text MUST stay byte-identical to RawMessage.internalBridgeText —
             // that constant is how the session-reload path recognizes this row
             // as internal and keeps it out of the visible chat.
             // [T-bridge-message-ui-leak]
@@ -4348,11 +4348,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Preserves visible content after user cancel and enables Resume.
     ///
     /// Case 1 (tool execution cancel): The tool loop already committed blocks and
-    ///   tool_result to agentHistory 鈥?just mark non-terminal tool blocks as .cancelled.
+    ///   tool_result to agentHistory — just mark non-terminal tool blocks as .cancelled.
     /// Case 2 (text/parameter streaming cancel): Preserve partial text, remove incomplete
     ///   tool blocks, commit to agentHistory, and inject a "Continue" user message.
     /// [T-ios-retry-orphan-toolresult] Compact dump of the agentHistory
-    /// tool_use 鈫?tool_result pairing. One line per entry showing role + the
+    /// tool_use ↔ tool_result pairing. One line per entry showing role + the
     /// tool_use ids it issues (TU:) and tool_result ids it answers (TR:), then a
     /// summary flagging every orphan: a TR whose TU is absent, or a TU with no
     /// answering TR. Grep `[PairDiag]`. Used around retryFromToolBlock's
@@ -4399,7 +4399,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
     /// [T-ios-queued-candidate-not-onscreen] Snapshot the prompt queue
     /// (`promptQueue`, the pending queued sends) and the on-screen message array
-    /// (`messages`) 鈥?last 20 of each as compact summaries 鈥?to trace the
+    /// (`messages`) — last 20 of each as compact summaries — to trace the
     /// "queued candidate executed but never rendered" bug. Grep `[QueueDiag]`.
     func dumpQueueSnapshot(_ tag: String) {
         // On-screen message array (last 20).
@@ -4420,17 +4420,17 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             let text = m.content.isEmpty
                 ? (m.blocks.isEmpty ? "" : m.blocks.compactMap { $0.content.isEmpty ? nil : $0.content }.first ?? "")
                 : m.content
-            let preview = text.replacingOccurrences(of: "\n", with: "鈴?).prefix(50)
+            let preview = text.replacingOccurrences(of: "\n", with: "⏎").prefix(50)
             msgLines.append("  msg[\(idx)] \(roleStr) blocks=\(m.blocks.count)\(queuedMark) id=\(m.id.uuidString.prefix(8)) \"\(preview)\"")
         }
         // Prompt queue (last 20).
         let queueTail = promptQueue.suffix(20)
         var queueLines: [String] = []
         for p in queueTail {
-            let preview = p.text.replacingOccurrences(of: "\n", with: "鈴?).prefix(50)
+            let preview = p.text.replacingOccurrences(of: "\n", with: "⏎").prefix(50)
             queueLines.append("  q[\(p.id.uuidString.prefix(8))] att=\(p.attachments.count) \"\(preview)\"")
         }
-        logger.info("馃搵[QueueDiag] \(tag) 鈥?promptQueue=\(self.promptQueue.count) messages=\(self.messages.count) isProcessing=\(self.isProcessing)\nPROMPT-QUEUE (last \(queueTail.count)):\n\(queueLines.joined(separator: "\n"))\nMESSAGES (last \(msgTail.count)):\n\(msgLines.joined(separator: "\n"))")
+        logger.info("📋[QueueDiag] \(tag) — promptQueue=\(self.promptQueue.count) messages=\(self.messages.count) isProcessing=\(self.isProcessing)\nPROMPT-QUEUE (last \(queueTail.count)):\n\(queueLines.joined(separator: "\n"))\nMESSAGES (last \(msgTail.count)):\n\(msgLines.joined(separator: "\n"))")
     }
 
     /// [T-ios-stop-candidate-message-lost] One-line-per-block dump of the
@@ -4444,12 +4444,12 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // Resolve the candidate by the last ASSISTANT row (a queued .user
         // message can sit after it), not messages.last.
         guard let candidateIdx = messages.lastIndex(where: { $0.role == .assistant }) else {
-            logger.info("鈴癸笍[StopDiag] \(tag) 鈥?no assistant message at all (messagesLast=\(self.messages.last?.role == .user ? "user" : "nil")) committed=\(so) prevCommitted=\(pso) histLast=\(histLast) canResume=\(self.canResume)")
+            logger.info("⏹️[StopDiag] \(tag) — no assistant message at all (messagesLast=\(self.messages.last?.role == .user ? "user" : "nil")) committed=\(so) prevCommitted=\(pso) histLast=\(histLast) canResume=\(self.canResume)")
             return
         }
         let last = messages[candidateIdx]
         let trailingQueued = candidateIdx < messages.count - 1
-        logger.info("鈴癸笍[StopDiag] \(tag) 鈥?candidate idx=\(candidateIdx) trailingQueued=\(trailingQueued) blocks=\(last.blocks.count) committed=\(so) prevCommitted=\(pso) histLast=\(histLast) canResume=\(self.canResume) msgId=\(last.id.uuidString.prefix(8))")
+        logger.info("⏹️[StopDiag] \(tag) — candidate idx=\(candidateIdx) trailingQueued=\(trailingQueued) blocks=\(last.blocks.count) committed=\(so) prevCommitted=\(pso) histLast=\(histLast) canResume=\(self.canResume) msgId=\(last.id.uuidString.prefix(8))")
         for (i, b) in last.blocks.enumerated() {
             let kindStr: String = {
                 switch b.kind {
@@ -4474,9 +4474,9 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 default: return "\(s)"
                 }
             }()
-            let committedMark = i < so ? "C" : "路"  // C = already committed to agentHistory
-            let preview = b.content.replacingOccurrences(of: "\n", with: "鈴?).prefix(40)
-            logger.info("鈴癸笍[StopDiag]   [\(committedMark)] block[\(i)] kind=\(kindStr) status=\(statusStr) len=\(b.content.count) tuId=\(b.toolUseId?.prefix(8) ?? "-") \"\(preview)\"")
+            let committedMark = i < so ? "C" : "·"  // C = already committed to agentHistory
+            let preview = b.content.replacingOccurrences(of: "\n", with: "⏎").prefix(40)
+            logger.info("⏹️[StopDiag]   [\(committedMark)] block[\(i)] kind=\(kindStr) status=\(statusStr) len=\(b.content.count) tuId=\(b.toolUseId?.prefix(8) ?? "-") \"\(preview)\"")
         }
     }
 
@@ -4488,7 +4488,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// bubble to attach to, in a form that SURVIVES leaving the session.
     ///
     /// The five error epilogues all ended with `self.errorMessage = displayDesc`
-    /// when `messages` held no assistant row 鈥?which happens whenever a request
+    /// when `messages` held no assistant row — which happens whenever a request
     /// dies before the first chunk (bad API key, refused connection, provider
     /// 4xx). `errorMessage` is a @Published on this view model, and the view
     /// model is a per-session @StateObject: switching sessions or letting the
@@ -4518,7 +4518,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         let hasContent = (messages.last?.role == .assistant) ? messages.last!.blocks.contains(where: { !$0.content.isEmpty }) : false
         let lastRole = messages.last.map { $0.role == .assistant ? "assistant" : "user" } ?? "nil"
         let historyLastRole = agentHistory.last?.role.rawValue ?? "nil"
-        logger.info("鈴癸笍 handleUserCancelledCleanup userDidCancel=\(self.userDidCancel) lastRole=\(lastRole) blocks=\(blockCount) hasContent=\(hasContent) canResume=\(self.canResume) historyLast=\(historyLastRole)")
+        logger.info("⏹️ handleUserCancelledCleanup userDidCancel=\(self.userDidCancel) lastRole=\(lastRole) blocks=\(blockCount) hasContent=\(hasContent) canResume=\(self.canResume) historyLast=\(historyLastRole)")
         dumpCandidateState("cleanup-ENTER")
         if userDidCancel {
             userDidCancel = false
@@ -4527,7 +4527,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // types + sends while tools are running, enqueuePrompt() appends a
             // queued `.user` ChatMessage AFTER the candidate, so `messages.last`
             // is that user row. The old `guard messages.last == .assistant`
-            // then bailed out entirely 鈥?the candidate's streamed text + tool
+            // then bailed out entirely — the candidate's streamed text + tool
             // blocks were never committed to agentHistory and committedBlockCount
             // never advanced, so on Stop the just-generated answer vanished from
             // the list (it only survived in the preview bar, which flatMaps
@@ -4537,11 +4537,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             guard let candidateIdx = messages.lastIndex(where: { $0.role == .assistant }) else { return }
             let last = messages[candidateIdx]
 
-            // Case 1: Cancel during tool execution 鈥?the tool loop already committed
+            // Case 1: Cancel during tool execution — the tool loop already committed
             // blocks and appended tool_result to agentHistory.
             let lastHistoryIsToolResult = agentHistory.last?.role == .user
                 && agentHistory.last?.parts.contains(where: { if case .toolResult = $0 { return true }; return false }) == true
-            logger.info("鈴癸笍[StopDiag] branch-decision lastHistoryIsToolResult=\(lastHistoryIsToolResult) 鈫?\(lastHistoryIsToolResult ? "Case 1 (tool cancel)" : "Case 2 (text/param cancel)")")
+            logger.info("⏹️[StopDiag] branch-decision lastHistoryIsToolResult=\(lastHistoryIsToolResult) → \(lastHistoryIsToolResult ? "Case 1 (tool cancel)" : "Case 2 (text/param cancel)")")
             if lastHistoryIsToolResult {
                 for block in last.blocks {
                     if let status = block.toolStatus {
@@ -4556,26 +4556,26 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 // [T-ios-stop-candidate-message-lost] Merged rendering accumulates
                 // every agentHistory iteration into ONE UI message (messages[msgIdx]).
                 // After a tool_result lands, the NEXT iteration can stream fresh text
-                // blocks into this same message before the user taps Stop 鈥?those
+                // blocks into this same message before the user taps Stop — those
                 // blocks live past `committedBlockCount` and have NOT been committed
                 // to agentHistory yet (the iteration's commit at the end of the loop
                 // never ran). Without this flush, Case 1 returned immediately and that
                 // post-tool text was dropped from history; since `committedBlockCount`
                 // stayed behind it, a later resume/persist would also trim it from the
-                // UI 鈥?i.e. the just-generated answer vanished on Stop. Commit the
-                // uncommitted tail (text only 鈥?the cancelled tool blocks above are not
+                // UI — i.e. the just-generated answer vanished on Stop. Commit the
+                // uncommitted tail (text only — the cancelled tool blocks above are not
                 // re-issued) so it's both kept on screen and written to history.
                 let toolCancelStart = min(committedBlockCount, last.blocks.count)
-                logger.info("鈴癸笍[StopDiag] Case1 flush-scan range=[\(toolCancelStart)..<\(last.blocks.count)] (committed=\(self.committedBlockCount))")
+                logger.info("⏹️[StopDiag] Case1 flush-scan range=[\(toolCancelStart)..<\(last.blocks.count)] (committed=\(self.committedBlockCount))")
                 if toolCancelStart < last.blocks.count {
                     var tailTextParts: [AgentContentPart] = []
                     for i in toolCancelStart..<last.blocks.count {
                         let block = last.blocks[i]
                         if case .text = block.kind, !block.content.isEmpty {
                             tailTextParts.append(.text(block.content))
-                            logger.info("鈴癸笍[StopDiag]   Case1 flush-include block[\(i)] len=\(block.content.count)")
+                            logger.info("⏹️[StopDiag]   Case1 flush-include block[\(i)] len=\(block.content.count)")
                         } else {
-                            logger.info("鈴癸笍[StopDiag]   Case1 flush-skip block[\(i)] (not non-empty text)")
+                            logger.info("⏹️[StopDiag]   Case1 flush-skip block[\(i)] (not non-empty text)")
                         }
                     }
                     if !tailTextParts.isEmpty {
@@ -4593,18 +4593,18 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                         // resume's `removeSubrange(committedBlockCount...)` trim.
                         self.prevCommittedBlockCount = self.committedBlockCount
                         self.committedBlockCount = last.blocks.count
-                        logger.info("鈴癸笍 Case 1: flushed \(tailTextParts.count) post-tool text part(s) to agentHistory before stopping")
+                        logger.info("⏹️ Case 1: flushed \(tailTextParts.count) post-tool text part(s) to agentHistory before stopping")
                     }
                 }
 
                 canResume = true
-                logger.info("鈴癸笍 Case 1 (tool cancel): preserved \(last.blocks.count) blocks, canResume=true")
+                logger.info("⏹️ Case 1 (tool cancel): preserved \(last.blocks.count) blocks, canResume=true")
                 dumpCandidateState("cleanup-EXIT-case1")
                 return
             }
 
             // Case 0 (T-stop-clear-thinking-and-partial-ios): Stop fired in
-            // the pre-first-chunk thinking gap 鈥?the candidate has no real
+            // the pre-first-chunk thinking gap — the candidate has no real
             // content, no committed prior iteration, and history does not
             // end with a tool_result (would mean Case 1 owns it). The
             // placeholder ChatMessage runAgentLoop pushed would otherwise
@@ -4614,8 +4614,8 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // with any non-empty text block or any tool_use block is kept
             // (drops through to Case 2 below); only a thinking-only / 0-block
             // placeholder is removed here. The placeholder is not persisted
-            // by runAgentLoop entry 鈥?agentHistory is written only when an
-            // iteration commits 鈥?so removing from messages alone is enough;
+            // by runAgentLoop entry — agentHistory is written only when an
+            // iteration commits — so removing from messages alone is enough;
             // no DB rollback needed.
             let hasNonEmptyText = last.blocks.contains { block in
                 if case .text = block.kind, !block.content.isEmpty { return true }
@@ -4623,7 +4623,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             }
             let hasAnyToolUse = last.blocks.contains { $0.toolStatus != nil }
             if !hasNonEmptyText, !hasAnyToolUse, prevCommittedBlockCount == 0 {
-                logger.info("鈴癸笍[StopDiag] Case0 REMOVING thinking-only placeholder at idx=\(candidateIdx) blocks=\(last.blocks.count) (no text, no tool_use, prevCommitted=0)")
+                logger.info("⏹️[StopDiag] Case0 REMOVING thinking-only placeholder at idx=\(candidateIdx) blocks=\(last.blocks.count) (no text, no tool_use, prevCommitted=0)")
                 messages.remove(at: candidateIdx)
                 dumpCandidateState("cleanup-EXIT-case0")
                 return
@@ -4638,7 +4638,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
             // A SSE chunk can flip a block from .streaming to .running between
             // the user's tap and this cleanup running. Any .running block left
-            // here has no tool_result yet (Case 1 already returned) 鈥?mark it
+            // here has no tool_result yet (Case 1 already returned) — mark it
             // cancelled so the shimmer overlay stops, regardless of whether
             // we keep or drop the surrounding blocks below.
             for block in last.blocks {
@@ -4649,7 +4649,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
             let hasVisibleContent = last.blocks.contains(where: { !$0.content.isEmpty })
 
-            logger.info("鈴癸笍[StopDiag] Case2 hasVisibleContent=\(hasVisibleContent) prevCommitted=\(self.prevCommittedBlockCount) committed=\(self.committedBlockCount) blocks=\(last.blocks.count)")
+            logger.info("⏹️[StopDiag] Case2 hasVisibleContent=\(hasVisibleContent) prevCommitted=\(self.prevCommittedBlockCount) committed=\(self.committedBlockCount) blocks=\(last.blocks.count)")
             if hasVisibleContent {
                 // Collect text from current iteration's blocks
                 var textParts: [AgentContentPart] = []
@@ -4664,7 +4664,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 // Commit partial text to agentHistory with a truncation marker
                 // so the model knows the response was interrupted.
                 let histLastIsAsst = agentHistory.last?.role == .assistant
-                logger.info("鈴癸笍[StopDiag] Case2 collect textParts=\(textParts.count) safeStart=\(safeStart) histLastIsAsst=\(histLastIsAsst) 鈫?\(!textParts.isEmpty && !histLastIsAsst ? "WILL COMMIT" : "SKIP commit")")
+                logger.info("⏹️[StopDiag] Case2 collect textParts=\(textParts.count) safeStart=\(safeStart) histLastIsAsst=\(histLastIsAsst) → \(!textParts.isEmpty && !histLastIsAsst ? "WILL COMMIT" : "SKIP commit")")
                 if !textParts.isEmpty, agentHistory.last?.role != .assistant {
                     textParts.append(.text("<system-reminder>The user stopped this response. Content may be incomplete.</system-reminder>"))
                     let assistantMsg = AgentMessage(role: .assistant, parts: textParts)
@@ -4676,7 +4676,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                             self.agentHistory[asstIdx].dbMessageId = pid
                         }
                     }
-                    logger.info("鈴癸笍 Case 2: committed partial text (\(textParts.count) parts) with truncation marker to agentHistory")
+                    logger.info("⏹️ Case 2: committed partial text (\(textParts.count) parts) with truncation marker to agentHistory")
                 }
 
                 // Update committed counts to preserve current blocks
@@ -4684,10 +4684,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 self.committedBlockCount = last.blocks.count
 
                 canResume = true
-                logger.info("鈴癸笍 Case 2 (text cancel): preserved \(last.blocks.count) blocks, canResume=true")
+                logger.info("⏹️ Case 2 (text cancel): preserved \(last.blocks.count) blocks, canResume=true")
             } else if prevCommittedBlockCount > 0 {
                 // No visible content in current iteration but prior iterations exist.
-                logger.info("鈴癸笍[StopDiag] Case2-branchB no-visible-content, prevCommitted=\(self.prevCommittedBlockCount)>0 鈫?trim blocks[\(self.prevCommittedBlockCount)...], drop trailing asst history if present")
+                logger.info("⏹️[StopDiag] Case2-branchB no-visible-content, prevCommitted=\(self.prevCommittedBlockCount)>0 → trim blocks[\(self.prevCommittedBlockCount)...], drop trailing asst history if present")
                 if prevCommittedBlockCount < last.blocks.count {
                     last.blocks.removeSubrange(prevCommittedBlockCount...)
                 }
@@ -4696,20 +4696,20 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     agentHistory.removeLast()
                 }
                 canResume = true
-                logger.info("鈴癸笍 No visible content but prior iterations exist 鈥?canResume=true")
+                logger.info("⏹️ No visible content but prior iterations exist — canResume=true")
             } else {
-                logger.warning("鈴癸笍[StopDiag] Case2-branchC REMOVING empty candidate message at idx=\(candidateIdx) (no visible content, prevCommitted=0)")
-                // Remove the candidate by index 鈥?NOT removeLast() 鈥?because a
+                logger.warning("⏹️[StopDiag] Case2-branchC REMOVING empty candidate message at idx=\(candidateIdx) (no visible content, prevCommitted=0)")
+                // Remove the candidate by index — NOT removeLast() — because a
                 // queued `.user` message may sit after it (enqueued mid-tool).
                 messages.remove(at: candidateIdx)
                 if agentHistory.last?.role == .assistant {
                     agentHistory.removeLast()
                 }
-                logger.info("鈴癸笍 Removed empty assistant message")
+                logger.info("⏹️ Removed empty assistant message")
             }
             dumpCandidateState("cleanup-EXIT")
         } else {
-            // Non-user cancellation (e.g. concurrency gate) 鈥?just remove empty message
+            // Non-user cancellation (e.g. concurrency gate) — just remove empty message
             if let last = messages.last, last.role == .assistant,
                !last.blocks.contains(where: { !$0.content.isEmpty }) {
                 messages.removeLast()
@@ -4736,10 +4736,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Number of assistant turns in `agentHistory` at the moment we LAST marked
     /// this session unread. `endBackgroundProcessing()` is called from ~15 sites
     /// (normal completions, kernel-failure early-returns, cancel cleanup, the
-    /// bgTask-expiration handler, resumeQueueAfterCancel, 鈥?, and it used to
+    /// bgTask-expiration handler, resumeQueueAfterCancel, …), and it used to
     /// push `.unread` unconditionally on every one of them. That made a late or
-    /// duplicate call 鈥?e.g. a background keep-alive bgTask expiring after the
-    /// user already read and left the session 鈥?re-add the red dot with NO new
+    /// duplicate call — e.g. a background keep-alive bgTask expiring after the
+    /// user already read and left the session — re-add the red dot with NO new
     /// content. We now only re-badge when the assistant-turn count has actually
     /// grown since the last badge, i.e. this run genuinely produced a new
     /// completion. [T-ios-unread-dot-reappears]
@@ -4764,7 +4764,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         var kept = Array(message.blocks[0..<lowerBound])
         for block in message.blocks[lowerBound...] {
             if block.kind == .text { continue }
-            // [T-dup-thinking-block] Drop uncommitted thinking blocks 鈥?not persisted, retry stream will regenerate them.
+            // [T-dup-thinking-block] Drop uncommitted thinking blocks — not persisted, retry stream will regenerate them.
             if block.kind == .thinking { continue }
             if case .streaming = block.toolStatus { continue }
             if case .running = block.toolStatus { continue }
@@ -4779,14 +4779,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // by attempt. A "round" = one runAgentLoop invocation, which is
         // triggered by a new user message send or a retry.
         let _diagRound = Self.bumpDiagRound()
-        AppLogger(category: "RoundMarker").warning("鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲 ROUND BEGIN \(_diagRound) 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲 vm=\(self.vmInstanceId) session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) resuming=\(existingMsgIdx != nil)")
-        defer { AppLogger(category: "RoundMarker").warning("鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲 ROUND END \(_diagRound) 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲 vm=\(self.vmInstanceId) session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) estimated ~\(self.estimateContextTokens()) tokens") }
-        logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] runAgentLoop START session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) resuming=\(existingMsgIdx != nil)")
-        defer { logger.info("馃攧SESSION [vm=\(self.vmInstanceId)] runAgentLoop END session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) estimated ~\(self.estimateContextTokens()) tokens") }
+        AppLogger(category: "RoundMarker").warning("══════════════ ROUND BEGIN \(_diagRound) ══════════════ vm=\(self.vmInstanceId) session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) resuming=\(existingMsgIdx != nil)")
+        defer { AppLogger(category: "RoundMarker").warning("══════════════ ROUND END \(_diagRound) ════════════════ vm=\(self.vmInstanceId) session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) estimated ~\(self.estimateContextTokens()) tokens") }
+        logger.info("🔄SESSION [vm=\(self.vmInstanceId)] runAgentLoop START session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) resuming=\(existingMsgIdx != nil)")
+        defer { logger.info("🔄SESSION [vm=\(self.vmInstanceId)] runAgentLoop END session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) estimated ~\(self.estimateContextTokens()) tokens") }
 
         let loopSetupStart = CFAbsoluteTimeGetCurrent()
 
-        // [T-ios-empty-after-toolresult-reminder] Fresh turn 鈫?allow one reminder retry.
+        // [T-ios-empty-after-toolresult-reminder] Fresh turn → allow one reminder retry.
         didInjectEmptyToolReminderThisRun = false
 
         // Resolve provider from ProviderConfigStore
@@ -4817,7 +4817,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             activeGroupId = gid
         }
 
-        // When resolved via cachedSessionModelId (no binding at all 鈥?e.g. an
+        // When resolved via cachedSessionModelId (no binding at all — e.g. an
         // iCloud-synced session whose binding row didn't sync), the entry may
         // still belong to the default group. Enable fallback by discovering
         // the group. Deliberately NOT applied when a .directEntry binding
@@ -4875,7 +4875,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         ).prompt
 
         let promptBuildMs = (CFAbsoluteTimeGetCurrent() - loopSetupStart) * 1000
-        logger.info("鈴憋笍 [runAgentLoop] prompt build elapsed=\(String(format: "%.1f", promptBuildMs))ms history=\(self.agentHistory.count)")
+        logger.info("⏱️ [runAgentLoop] prompt build elapsed=\(String(format: "%.1f", promptBuildMs))ms history=\(self.agentHistory.count)")
         await Task.yield()
 
         // When resuming after error, reuse the existing assistant message; otherwise create new
@@ -4905,7 +4905,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
         // Log context baseline for offload diagnostics
         let estimatedTokens = estimateContextTokens()
-        logger.info("馃搻 Context baseline: agentHistory=\(self.agentHistory.count) msgs, estimated ~\(estimatedTokens) tokens, turnUsage.latestContextTokens=\(turnUsage.latestContextTokens) (model window: \(ProviderConfigStore.shared.entry(for: entry.id)?.model.contextWindowTokens ?? 0))")
+        logger.info("📐 Context baseline: agentHistory=\(self.agentHistory.count) msgs, estimated ~\(estimatedTokens) tokens, turnUsage.latestContextTokens=\(turnUsage.latestContextTokens) (model window: \(ProviderConfigStore.shared.entry(for: entry.id)?.model.contextWindowTokens ?? 0))")
 
         // Safety: scan the entire agentHistory for assistant messages with tool_use
         // that lack corresponding tool_result messages. This can happen when:
@@ -4923,11 +4923,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // First handle the last message specially (may need to be dropped entirely if interrupted).
         if let lastAssistant = agentHistory.last, lastAssistant.role == .assistant, lastAssistant.isInterrupted {
             agentHistory.removeLast()
-            logger.warning("Dropped interrupted assistant message with partial tool_use(s) 鈥?will retry from previous turn")
+            logger.warning("Dropped interrupted assistant message with partial tool_use(s) — will retry from previous turn")
         }
 
         // [T-ios-retry-orphan-toolresult] Snapshot the pairing as runAgentLoop
-        // sees it on entry 鈥?BEFORE the orphan-removal below mutates anything.
+        // sees it on entry — BEFORE the orphan-removal below mutates anything.
         // If this shows ORPHANS, the entry came in already-broken (the cut /
         // a prior cancel / merged-render reorder stranded a tool_result); the
         // removal pass is only papering over it. Compare against subcut-AFTER.
@@ -4968,7 +4968,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             }
             if cleanedParts.count < beforeCount {
                 if cleanedParts.isEmpty {
-                    // All parts were orphaned tool_results 鈥?remove entire message
+                    // All parts were orphaned tool_results — remove entire message
                     agentHistory.remove(at: i)
                 } else {
                     agentHistory[i] = AgentMessage(role: .user, parts: cleanedParts)
@@ -5021,7 +5021,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         }
 
         let orphanScanMs = (CFAbsoluteTimeGetCurrent() - loopSetupStart) * 1000
-        logger.info("鈴憋笍 [runAgentLoop] setup complete elapsed=\(String(format: "%.1f", orphanScanMs))ms (prompt+orphanScan)")
+        logger.info("⏱️ [runAgentLoop] setup complete elapsed=\(String(format: "%.1f", orphanScanMs))ms (prompt+orphanScan)")
         await Task.yield()
 
         // Counted instead of `while true` so we have a hard backstop against
@@ -5051,33 +5051,33 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             }
 
             // [T-ios-inloop-compact-freeze] Re-anchor msgIdx by stable id every
-            // iteration. External mutations while the loop runs 鈥?in-loop
+            // iteration. External mutations while the loop runs — in-loop
             // compaction's divider insert / status-row removeAll, a mid-loop
-            // reloadMessagesFromDB wholesale rebuild, user delete 鈥?shift or
+            // reloadMessagesFromDB wholesale rebuild, user delete — shift or
             // replace array members; a raw index (or a bail-out `break`) then
             // silently streams every later round into the wrong / a detached
             // ChatMessage: the UI freezes on the last rendered block while the
             // DB keeps advancing (field case 2026-07-31, sessions 35D4D2B2 /
-            // 7FDC5B52: vm froze at sortOrder鈮?30 while DB reached 138).
+            // 7FDC5B52: vm froze at sortOrder≈130 while DB reached 138).
             if msgIdx < 0 || msgIdx >= messages.count || messages[msgIdx].id != runMsgId {
                 if let resynced = messages.firstIndex(where: { $0.id == runMsgId }) {
-                    AppLogger(category: "BlocksLost").warning("[BlocksLost] LOOP-RESYNC msgIdx \(msgIdx)鈫抃(resynced) after external messages mutation (count=\(messages.count))")
+                    AppLogger(category: "BlocksLost").warning("[BlocksLost] LOOP-RESYNC msgIdx \(msgIdx)→\(resynced) after external messages mutation (count=\(messages.count))")
                     msgIdx = resynced
                 } else if let lastIdx = messages.indices.last, messages[lastIdx].role == .assistant {
-                    // Array was rebuilt with fresh instances (reload) 鈥?adopt the
+                    // Array was rebuilt with fresh instances (reload) — adopt the
                     // trailing assistant message, which the rebuild reconstructed
                     // from the same rows this loop already persisted. Everything
                     // it now holds came from the DB, so it is all committed.
-                    AppLogger(category: "BlocksLost").warning("[BlocksLost] LOOP-REBIND msgIdx \(msgIdx)鈫抃(lastIdx) 鈥?streaming message instance gone, adopting trailing assistant (count=\(messages.count))")
+                    AppLogger(category: "BlocksLost").warning("[BlocksLost] LOOP-REBIND msgIdx \(msgIdx)→\(lastIdx) — streaming message instance gone, adopting trailing assistant (count=\(messages.count))")
                     msgIdx = lastIdx
                     runMsgId = messages[lastIdx].id
                     committedBlockCount = messages[lastIdx].blocks.count
                     self.committedBlockCount = committedBlockCount
                 } else {
-                    // No trailing assistant to adopt 鈥?append a fresh one so the
+                    // No trailing assistant to adopt — append a fresh one so the
                     // rest of the turn stays visible instead of streaming into a
                     // detached object.
-                    AppLogger(category: "BlocksLost").warning("[BlocksLost] LOOP-REAPPEND 鈥?streaming message gone and no trailing assistant (count=\(messages.count)); appending fresh assistant message")
+                    AppLogger(category: "BlocksLost").warning("[BlocksLost] LOOP-REAPPEND — streaming message gone and no trailing assistant (count=\(messages.count)); appending fresh assistant message")
                     messages.append(ChatMessage(role: .assistant, content: "", blocks: []))
                     msgIdx = messages.count - 1
                     runMsgId = messages[msgIdx].id
@@ -5103,16 +5103,16 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // moves tool payloads to files) can't recover if the bulk is the
             // model's own text. Re-evaluate the policy each iteration, AFTER
             // offload had its chance:
-            //   鈥?.needsCompact 鈫?compact in place (allowDuringProcessing) and
+            //   • .needsCompact → compact in place (allowDuringProcessing) and
             //     continue; the next API call reads the freshly-compacted
             //     effectiveAgentHistory() automatically, so no resume handoff.
-            //   鈥?.exhausted (compaction couldn't get us under the ceiling) 鈫?
+            //   • .exhausted (compaction couldn't get us under the ceiling) →
             //     stop the loop with a resumable, user-visible notice; the loop
             //     cannot present a modal and wait for a tap.
             // Turn-budget rule: a compaction iteration is a space-management
             // step, NOT a task iteration, so it must NOT consume a turnCount
             // slot (`continue` runs the defer, so we pre-decrement to cancel
-            // it) 鈥?but the overall maxAgentTurns ceiling is NEVER reset by a
+            // it) — but the overall maxAgentTurns ceiling is NEVER reset by a
             // compaction, or a loop that keeps compacting could run forever and
             // defeat the runaway backstop.
             switch checkContextBeforeSend() {
@@ -5125,7 +5125,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 if compactionsThisLoop < Self.maxInLoopCompactions,
                    let anchorId = compactAnchorId {
                     compactionsThisLoop += 1
-                    logger.info("[Context] In-loop near capacity 鈥?auto-compacting (\(compactionsThisLoop)/\(Self.maxInLoopCompactions)) turnCount=\(turnCount)")
+                    logger.info("[Context] In-loop near capacity — auto-compacting (\(compactionsThisLoop)/\(Self.maxInLoopCompactions)) turnCount=\(turnCount)")
                     await compactBefore(anchorId, allowDuringProcessing: true)
 
                     // [T-ios-inloop-compact-divider-order] GH#235. Seal the
@@ -5134,7 +5134,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     //
                     // `compactBefore` inserts the divider immediately AFTER the
                     // anchor row and greys everything up to it. In the in-loop
-                    // case the anchor resolves to `messages.last(active)` 鈥?
+                    // case the anchor resolves to `messages.last(active)` —
                     // which is this run's own still-streaming assistant bubble.
                     // So without this, the loop `continue`s and keeps appending
                     // thinking / tool blocks into a bubble that now sits ABOVE
@@ -5147,7 +5147,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // what matches the user's mental model: everything produced
                     // before the compaction really is pre-compaction history,
                     // and everything after it belongs below the line. It also
-                    // keeps `compactBefore` untouched 鈥?the user-initiated
+                    // keeps `compactBefore` untouched — the user-initiated
                     // "Compact Above" path anchors on a finished message and is
                     // already correct.
                     //
@@ -5179,7 +5179,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     continue
                 }
                 // Already compacted the cap this loop. nanoMuse: near the 32k soft target is
-                // not "context full" 鈥?that target is a latency policy, and a 1M-token model
+                // not "context full" — that target is a latency policy, and a 1M-token model
                 // is nowhere near its limit at 100k. Stop only when the model's own window is
                 // spent; otherwise let this request go out as it stands.
                 let capEntry = resolveCurrentEntry()
@@ -5187,13 +5187,13 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 let capHardLimit = NanoMuseContextBudget.hardLimit(contextWindow: capWindow)
                 let capEstimate = estimateContextTokens("inLoopCompactionCap")
                 if capWindow > 0, capEstimate < capHardLimit {
-                    logger.info("[Context] In-loop cap reached after \(compactionsThisLoop) compaction(s) but estimated=\(capEstimate) < hardLimit=\(capHardLimit) (window=\(capWindow)) 鈥?sending instead of stopping")
+                    logger.info("[Context] In-loop cap reached after \(compactionsThisLoop) compaction(s) but estimated=\(capEstimate) < hardLimit=\(capHardLimit) (window=\(capWindow)) — sending instead of stopping")
                     break
                 }
-                logger.info("[Context] In-loop still near capacity after \(compactionsThisLoop) compaction(s) 鈥?stopping loop as exhausted")
+                logger.info("[Context] In-loop still near capacity after \(compactionsThisLoop) compaction(s) — stopping loop as exhausted")
                 fallthrough
             case .exhausted:
-                logger.info("[Context] In-loop exhausted 鈥?stopping loop with resumable notice (turnCount=\(turnCount))")
+                logger.info("[Context] In-loop exhausted — stopping loop with resumable notice (turnCount=\(turnCount))")
                 appendSystemInfo(AppLocalized("Context is full and could not be compacted further. Start a new session or clear the chat to continue."), icon: "exclamationmark.triangle")
                 canResume = true
                 hitTurnLimit = false
@@ -5204,7 +5204,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             logger.info("Calling \(provider.name) API (streaming) with \(self.agentHistory.count) messages")
             // [StreamDiag] (#181) Monotonic request sequence, so a
             // [StreamDiag][STALL] line can be matched against the request it
-            // belongs to 鈥?or shown to belong to none, which would mean the
+            // belongs to — or shown to belong to none, which would mean the
             // request never went out (candidate 1).
             Self.diagRequestSeq &+= 1
             let diagReqSeq = Self.diagRequestSeq
@@ -5218,9 +5218,9 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // Log agent history summary for debugging tool result delivery.
             // [T-ios-log-noise-reduction] The full dump ran on every agent-loop
             // API call, re-printing the entire (growing) history each iteration
-            // 鈥?the single biggest Debug-log noise source (~13.6k lines). The
+            // — the single biggest Debug-log noise source (~13.6k lines). The
             // structured AgentRequestTrace still records every entry (cheap,
-            // in-memory, not NSLog), but the NSLog `馃搵 agentHistory[i]` line now
+            // in-memory, not NSLog), but the NSLog `📋 agentHistory[i]` line now
             // only fires for entries NEW since the last dump (delta), preceded
             // by a one-line summary. `lastDumpedAgentHistoryCount` resets to 0
             // whenever the history shrinks (retry truncation / new session) so
@@ -5229,7 +5229,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 lastDumpedAgentHistoryCount = 0
             }
             let deltaStart = lastDumpedAgentHistoryCount
-            logger.debug("馃搵 agentHistory dump: total=\(agentHistory.count) newSince=\(deltaStart)")
+            logger.debug("📋 agentHistory dump: total=\(agentHistory.count) newSince=\(deltaStart)")
             for (i, msg) in agentHistory.enumerated() {
                 var partSummaries: [String] = []
                 for part in msg.parts {
@@ -5250,7 +5250,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                         let tail = content.count > 400 ? String(content.suffix(200)) : ""
                         let errTag = isError ? " [ERROR]" : ""
                         let imgTag = imgData != nil ? " [IMG]" : ""
-                        // Same prefix(20) as the .toolUse branch above 鈥?see note there.
+                        // Same prefix(20) as the .toolUse branch above — see note there.
                         partSummaries.append("tool_result(\(name), id:\(id.prefix(20)), \(content.count)ch\(errTag)\(imgTag)): head=\"\(head)\(content.count > 200 ? "..." : "")\"" + (tail.isEmpty ? "" : " tail=\"...\(tail)\""))
                     case .imageData(_, let mime, _):
                         partSummaries.append("image(\(mime))")
@@ -5258,7 +5258,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 }
                 AgentRequestTrace.shared.step("agentHistory[\(i)]", detail: "\(msg.role.rawValue): \(partSummaries.joined(separator: " | "))")
                 if i >= deltaStart {
-                    logger.debug("馃搵 agentHistory[\(i)] \(msg.role.rawValue): \(partSummaries.joined(separator: " | "))")
+                    logger.debug("📋 agentHistory[\(i)] \(msg.role.rawValue): \(partSummaries.joined(separator: " | "))")
                 }
             }
             lastDumpedAgentHistoryCount = agentHistory.count
@@ -5279,16 +5279,16 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // (~line 4698) is not sufficient for this site: the in-loop
             // compaction guard above runs `await compactBefore(...)` in between,
             // and compaction deliberately mutates `messages` (removeAll of
-            // status/divider rows, insert of the new divider) 鈥?so by the time
+            // status/divider rows, insert of the new divider) — so by the time
             // we build this request the index can be stale or point at a
             // different row. Cheap no-op on the overwhelmingly common path
             // (index valid + id matches).
             if msgIdx < 0 || msgIdx >= messages.count || messages[msgIdx].id != runMsgId {
                 guard let resynced = messages.firstIndex(where: { $0.id == runMsgId }) else {
-                    logger.error("馃攢STREAM round-start: assistant message id=\(runMsgId) vanished (count=\(messages.count)) 鈥?aborting round")
+                    logger.error("🔀STREAM round-start: assistant message id=\(runMsgId) vanished (count=\(messages.count)) — aborting round")
                     throw LLMError.transientError(message: "The assistant message was removed while preparing the request.")
                 }
-                logger.warning("馃攢STREAM round-start: msgIdx resynced 鈫?\(resynced) (count=\(messages.count))")
+                logger.warning("🔀STREAM round-start: msgIdx resynced → \(resynced) (count=\(messages.count))")
                 msgIdx = resynced
             }
             let stream = try await streamWithGroupFallback(
@@ -5305,7 +5305,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 activeEntryId: &activeEntryId
             )
             // [StreamDiag] (#181) The stream object now exists. Note this is
-            // "request accepted / stream handle obtained", NOT first byte 鈥?the
+            // "request accepted / stream handle obtained", NOT first byte — the
             // first actual SSE event is logged by [StreamDiag] event #1 in
             // processStreamEvents. If a stall is logged with a DISPATCH and this
             // line but no event #1, the connection produced no first byte; if
@@ -5320,7 +5320,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                       let newEntry = ProviderConfigStore.shared.entry(for: newEntryId) else {
                     return false
                 }
-                logger.info("馃攢AGENT_LOOP provider updated after fallback: \(prevEntryId ?? "nil") 鈫?\(newEntryId)")
+                logger.info("🔀AGENT_LOOP provider updated after fallback: \(prevEntryId ?? "nil") → \(newEntryId)")
                 provider = await makeAgentProvider(for: newEntry)
                 // nanoMuse: fallback changes only the model-specific head of the volatile suffix;
                 // the cache-stable base and deterministic session suffix keep the same boundary.
@@ -5338,24 +5338,24 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // mutating `messages`. applyFallbackSwitch performs several
                     // awaits above (makeAgentProvider, fragment loads), during
                     // which a concurrent path (user delete, reloadMessagesFromDB,
-                    // compactBefore, session switch) may have shrunk the array 鈥?
+                    // compactBefore, session switch) may have shrunk the array —
                     // the captured `msgIdx` then points past the end and the raw
                     // `messages[msgIdx]` subscript traps with "Index out of range"
                     // (crash on AsyncRenderer-adjacent path, AIChatViewModel.swift
                     // 2855). Every other messages[msgIdx] write in this loop already
                     // resyncs-or-guards; this site was the lone unguarded one
                     // (T-ios-fallback-switch-msgidx-oob). If the message is gone,
-                    // skip the notice 鈥?it's a non-critical UI hint.
+                    // skip the notice — it's a non-critical UI hint.
                     if let resynced = messages.firstIndex(where: { $0.id == runMsgId }) {
                         msgIdx = resynced
-                        let trailLines = fallbackReasons.map { "鈿狅笍 \($0.model) (\($0.instance)): \($0.reason)" }
+                        let trailLines = fallbackReasons.map { "⚠️ \($0.model) (\($0.instance)): \($0.reason)" }
                         let instanceLabel = ProviderConfigStore.shared.instance(for: newEntry.providerInstanceId)?.label ?? newEntry.model.provider
                         let noticeText = trailLines.joined(separator: "\n") + "\n" + AppLocalized("Switched to \(newEntry.model.displayName) (\(instanceLabel))")
                         let infoBlock = AssistantBlock(kind: .info, content: noticeText)
                         messages[msgIdx].blocks.insert(infoBlock, at: 0)
                         fallbackReasons.removeAll()
                     } else {
-                        logger.error("馃攢AGENT_LOOP applyFallbackSwitch: assistant message id=\(runMsgId) no longer in messages (count=\(self.messages.count)) 鈥?skipping fallback notice")
+                        logger.error("🔀AGENT_LOOP applyFallbackSwitch: assistant message id=\(runMsgId) no longer in messages (count=\(self.messages.count)) — skipping fallback notice")
                         fallbackReasons.removeAll()
                     }
                 }
@@ -5395,7 +5395,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     msgIdx: msgIdx,
                     provider: provider
                 )
-                // Detect empty responses 鈥?the stream completed without producing any
+                // Detect empty responses — the stream completed without producing any
                 // content blocks or a stop reason.  This happens when the Anthropic API
                 // returns an SSE `event: error` (e.g. overloaded_error) inside an HTTP 200
                 // response: the SDK silently terminates the stream instead of throwing.
@@ -5404,18 +5404,18 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // [T-ios-empty-after-toolresult-reminder] Special case: the
                     // server returned nothing right after we handed it a tool
                     // result. The model owes a follow-up (next tool call or a
-                    // final answer) but stalled 鈥?from the user's side the chat
+                    // final answer) but stalled — from the user's side the chat
                     // "stops" with no explanation. Inject a one-shot
                     // <system-reminder> into the last tool result and retry a
                     // SINGLE round. The per-run flag ensures this fires at most
                     // once, so it can never loop; if the reminder round is also
                     // empty we report an error (below) instead of a silent stall.
                     guard !didInjectEmptyToolReminderThisRun, lastEffectiveMessageIsToolResult() else {
-                        logger.error("馃攣STREAM empty response (no content, no stop reason) 鈥?treating as transient error")
+                        logger.error("🔁STREAM empty response (no content, no stop reason) — treating as transient error")
                         throw LLMError.transientError(message: "Server returned an empty response (overloaded or upstream error)")
                     }
                     didInjectEmptyToolReminderThisRun = true
-                    logger.error("馃攣STREAM empty after tool result 鈥?injecting <system-reminder> and retrying one round")
+                    logger.error("🔁STREAM empty after tool result — injecting <system-reminder> and retrying one round")
                     // [T-msgidx-oob] Re-resync before subscripting: the stream
                     // we just consumed is a suspension point, so `messages` may
                     // have been mutated meanwhile (iCloud inbound rebuild,
@@ -5423,15 +5423,15 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // Reproduced deterministically on device (mock provider
                     // stalls, chat.debugRemoveMessages drops a row, provider
                     // then returns empty): this exact subscript trapped, and the
-                    // reminder request below was never sent 鈥?matching the
+                    // reminder request below was never sent — matching the
                     // field crash 1.11(15) .ips 2026-08-15 14:02, symbolicated
                     // to this line. Same guard shape as the fallback paths below.
                     if msgIdx < 0 || msgIdx >= messages.count || messages[msgIdx].id != runMsgId {
                         guard let resynced = messages.firstIndex(where: { $0.id == runMsgId }) else {
-                            logger.error("馃攣STREAM empty-reminder: assistant message id=\(runMsgId) vanished (count=\(messages.count)) 鈥?aborting round")
+                            logger.error("🔁STREAM empty-reminder: assistant message id=\(runMsgId) vanished (count=\(messages.count)) — aborting round")
                             throw LLMError.transientError(message: "Server returned an empty response (overloaded or upstream error)")
                         }
-                        logger.warning("馃攣STREAM empty-reminder: msgIdx resynced 鈫?\(resynced) (count=\(messages.count))")
+                        logger.warning("🔁STREAM empty-reminder: msgIdx resynced → \(resynced) (count=\(messages.count))")
                         msgIdx = resynced
                     }
                     let reminderStream = try await streamWithAutoRetry(
@@ -5448,27 +5448,27 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                         provider: provider
                     )
                     if isEmptyResponse(reminderResult) {
-                        // Still empty after the nudge 鈥?a genuine failure, not a
+                        // Still empty after the nudge — a genuine failure, not a
                         // transient blip. Surface it clearly instead of silently
                         // looping so the user knows why the chat stopped.
-                        logger.error("馃攣STREAM still empty after <system-reminder> retry 鈥?reporting error")
-                        throw LLMError.providerError(message: "The model returned no response after a tool result, even after a reminder. It may be overloaded 鈥?please retry or switch models.")
+                        logger.error("🔁STREAM still empty after <system-reminder> retry — reporting error")
+                        throw LLMError.providerError(message: "The model returned no response after a tool result, even after a reminder. It may be overloaded — please retry or switch models.")
                     }
-                    // Recovered 鈥?proceed with the reminder round's content.
+                    // Recovered — proceed with the reminder round's content.
                     streamResult = reminderResult
                 } else {
                     streamResult = result
                 }
             } catch let streamError as LLMError where streamError.isRetryable {
-                logger.error("馃攣STREAM mid-stream retryable error, entering autoRetry: \(streamError.localizedDescription)")
-                // Resync msgIdx by stable id before touching messages 鈥?the
+                logger.error("🔁STREAM mid-stream retryable error, entering autoRetry: \(streamError.localizedDescription)")
+                // Resync msgIdx by stable id before touching messages — the
                 // array may have been shrunk by a concurrent path (user
                 // delete, reloadMessagesFromDB, compactBefore) during the
                 // failed stream. If the assistant message is gone, bail.
                 if let resynced = messages.firstIndex(where: { $0.id == runMsgId }) {
                     msgIdx = resynced
                 } else {
-                    logger.error("馃攣STREAM mid-stream catch: assistant message id=\(runMsgId) no longer in messages (count=\(messages.count)) 鈥?aborting retry")
+                    logger.error("🔁STREAM mid-stream catch: assistant message id=\(runMsgId) no longer in messages (count=\(messages.count)) — aborting retry")
                     throw streamError
                 }
                 // Clear text blocks AND incomplete tool blocks from the interrupted stream
@@ -5493,15 +5493,15 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 let midStreamFbStrategy = activeGroupId
                     .flatMap { ProviderConfigStore.shared.group(for: $0) }?.fallbackStrategy ?? .limited
                 if midStreamFbStrategy == .always {
-                    logger.error("馃攢STREAM always-strategy, skipping autoRetry 鈥?direct group fallback: \(streamError.localizedDescription)")
+                    logger.error("🔀STREAM always-strategy, skipping autoRetry — direct group fallback: \(streamError.localizedDescription)")
                     if let eid = activeEntryId, let entry = ProviderConfigStore.shared.entry(for: eid) {
                         let inst = ProviderConfigStore.shared.instance(for: entry.providerInstanceId)?.label ?? entry.model.provider
                         fallbackReasons.append((model: entry.model.displayName, instance: inst, reason: streamError.fallbackReason))
                     }
-                    // Re-resync after the await above 鈥?another task may have
+                    // Re-resync after the await above — another task may have
                     // mutated `messages` during the MainActor.run suspension.
                     guard let resynced = messages.firstIndex(where: { $0.id == runMsgId }) else {
-                        logger.error("馃攢STREAM always-strategy: assistant message id=\(runMsgId) vanished post-await (count=\(messages.count)) 鈥?aborting fallback")
+                        logger.error("🔀STREAM always-strategy: assistant message id=\(runMsgId) vanished post-await (count=\(messages.count)) — aborting fallback")
                         throw streamError
                     }
                     msgIdx = resynced
@@ -5524,7 +5524,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // Re-resync after the MainActor.run above before the next
                     // messages[msgIdx] read in the retry call.
                     guard let resynced = messages.firstIndex(where: { $0.id == runMsgId }) else {
-                        logger.error("馃攣STREAM autoRetry path: assistant message id=\(runMsgId) vanished post-await (count=\(messages.count)) 鈥?aborting retry")
+                        logger.error("🔁STREAM autoRetry path: assistant message id=\(runMsgId) vanished post-await (count=\(messages.count)) — aborting retry")
                         throw streamError
                     }
                     msgIdx = resynced
@@ -5584,7 +5584,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                                 break
                             } catch let attemptError as LLMError where attemptError.isRetryable {
                                 lastRetryError = attemptError
-                                logger.error("馃攣STREAM mid-stream retry \(retryIndex + 1)/\(Self.retryDelays.count) failed: \(attemptError.localizedDescription)")
+                                logger.error("🔁STREAM mid-stream retry \(retryIndex + 1)/\(Self.retryDelays.count) failed: \(attemptError.localizedDescription)")
                                 if let resyncedErr = messages.firstIndex(where: { $0.id == runMsgId }) {
                                     msgIdx = resyncedErr
                                     await MainActor.run {
@@ -5609,31 +5609,31 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                             self.autoRetryAttempt = 0
                             self.autoRetryCountdown = 0
                         }
-                        // Auto-retry exhausted or still empty 鈥?attempt group fallback.
-                        logger.error("馃攢STREAM retries exhausted, attempting group fallback: \(retryError.localizedDescription)")
+                        // Auto-retry exhausted or still empty — attempt group fallback.
+                        logger.error("🔀STREAM retries exhausted, attempting group fallback: \(retryError.localizedDescription)")
                         if let eid = activeEntryId, let entry = ProviderConfigStore.shared.entry(for: eid) {
                             let inst = ProviderConfigStore.shared.instance(for: entry.providerInstanceId)?.label ?? entry.model.provider
                             fallbackReasons.append((model: entry.model.displayName, instance: inst, reason: retryError.fallbackReason))
                         }
-                        // Resync before mutating 鈥?same rationale as outer catch.
+                        // Resync before mutating — same rationale as outer catch.
                         if let resynced = messages.firstIndex(where: { $0.id == runMsgId }) {
                             msgIdx = resynced
                         } else {
-                            logger.error("馃攢STREAM retry-exhausted catch: assistant message id=\(runMsgId) gone (count=\(messages.count)) 鈥?aborting fallback")
+                            logger.error("🔀STREAM retry-exhausted catch: assistant message id=\(runMsgId) gone (count=\(messages.count)) — aborting fallback")
                             throw retryError
                         }
                         await MainActor.run {
                             guard msgIdx < messages.count else { return }
                             // [T-ios-stream-retry-text-disappear] Same committed-tail
-                            // guard as the outer catch 鈥?preserve persisted prior-round
+                            // guard as the outer catch — preserve persisted prior-round
                             // blocks, clear only the failed in-flight tail.
                             Self.clearUncommittedStreamTail(messages[msgIdx], committedBlockCount: committedBlockCount)
                             messages[msgIdx].streamInterruptCount += 1
                         }
                         // Re-resync after MainActor.run before the messages[msgIdx]
-                        // read below 鈥?see outer catch for rationale.
+                        // read below — see outer catch for rationale.
                         guard let resynced2 = messages.firstIndex(where: { $0.id == runMsgId }) else {
-                            logger.error("馃攢STREAM retry-exhausted fallback: assistant message id=\(runMsgId) vanished post-await (count=\(messages.count)) 鈥?aborting")
+                            logger.error("🔀STREAM retry-exhausted fallback: assistant message id=\(runMsgId) vanished post-await (count=\(messages.count)) — aborting")
                             throw retryError
                         }
                         msgIdx = resynced2
@@ -5663,7 +5663,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             let toolEntries = streamResult.toolEntries
             let stopReason = streamResult.stopReason
             turnUsage = streamResult.turnUsage
-            logger.info("馃搻 Context after API: latestContextTokens=\(turnUsage.latestContextTokens) (in:\(turnUsage.inputTokens) cache_read:\(turnUsage.cacheReadTokens) cache_create:\(turnUsage.cacheCreationTokens))")
+            logger.info("📐 Context after API: latestContextTokens=\(turnUsage.latestContextTokens) (in:\(turnUsage.inputTokens) cache_read:\(turnUsage.cacheReadTokens) cache_create:\(turnUsage.cacheCreationTokens))")
 
             // Track session-level token stats
             let iterationStreamDuration = streamEnd.timeIntervalSince(iterationStreamStart)
@@ -5682,13 +5682,13 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
             // Flush any throttled text delta that hasn't been pushed to the UI yet.
             // Find the last text block (processStreamEvents may have left un-flushed text).
-            // Must also update cachedMarkdown 鈥?the render path uses it when present,
+            // Must also update cachedMarkdown — the render path uses it when present,
             // so stale cachedMarkdown causes the final tokens to not display.
-            // Guard msgIdx again 鈥?messages may have been mutated during streaming.
+            // Guard msgIdx again — messages may have been mutated during streaming.
             if !assistantText.isEmpty, msgIdx >= 0, msgIdx < messages.count,
                let textBlockIdx = messages[msgIdx].blocks.indices.last(where: { messages[msgIdx].blocks[$0].kind == .text }),
                messages[msgIdx].blocks[textBlockIdx].content != assistantText {
-                // [DIAG-FINAL-1] Final text flush 鈥?this is the last chance to push
+                // [DIAG-FINAL-1] Final text flush — this is the last chance to push
                 // content to the UI before streaming ends. If this is skipped or
                 // deferred (e.g. streamingUIUpdatesSuspended), the cell stays empty.
                 logger.info("[StreamEnd] FINAL FLUSH text len=\(assistantText.count) blockContent len=\(messages[msgIdx].blocks[textBlockIdx].content.count) uiSuspended=\(streamingUIUpdatesSuspended) appState=\(UIApplication.shared.applicationState.rawValue)")
@@ -5701,15 +5701,15 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     requestScroll: true
                 )
             } else if !assistantText.isEmpty, msgIdx >= 0, msgIdx < messages.count {
-                // [DIAG-FINAL-2] Text already matches 鈥?no flush needed.
+                // [DIAG-FINAL-2] Text already matches — no flush needed.
                 // But if the cell is visually empty despite content being set,
                 // it means SwiftUI/UIKit didn't re-render after the last @Published update.
                 let textBlockIdx = messages[msgIdx].blocks.indices.last(where: { messages[msgIdx].blocks[$0].kind == .text })
                 let blockContent = textBlockIdx.map { messages[msgIdx].blocks[$0].content } ?? "<no text block>"
-                logger.info("[StreamEnd] SKIP FLUSH 鈥?content already matches. text len=\(assistantText.count) blockContent len=\(blockContent.count) hasCachedAttr=\(textBlockIdx.map { messages[msgIdx].blocks[$0].cachedAttributedString != nil } ?? false) hasCachedMD=\(textBlockIdx.map { messages[msgIdx].blocks[$0].cachedMarkdown != nil } ?? false)")
+                logger.info("[StreamEnd] SKIP FLUSH — content already matches. text len=\(assistantText.count) blockContent len=\(blockContent.count) hasCachedAttr=\(textBlockIdx.map { messages[msgIdx].blocks[$0].cachedAttributedString != nil } ?? false) hasCachedMD=\(textBlockIdx.map { messages[msgIdx].blocks[$0].cachedMarkdown != nil } ?? false)")
             } else if assistantText.isEmpty {
-                // [DIAG-FINAL-3] No assistant text at all 鈥?tool-only response.
-                logger.info("[StreamEnd] NO TEXT 鈥?tool-only response, nothing to flush")
+                // [DIAG-FINAL-3] No assistant text at all — tool-only response.
+                logger.info("[StreamEnd] NO TEXT — tool-only response, nothing to flush")
             }
 
             // Auto-play: scan assistant text for audio URLs with ?auto_play=true
@@ -5718,7 +5718,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             Self.triggerAutoPlayAudio(in: assistantText)
 
             #if DEBUG
-            logger.debug("馃搳 Turn usage 鈥?in: \(turnUsage.inputTokens), out: \(turnUsage.outputTokens), cache_create: \(turnUsage.cacheCreationTokens), cache_read: \(turnUsage.cacheReadTokens)")
+            logger.debug("📊 Turn usage — in: \(turnUsage.inputTokens), out: \(turnUsage.outputTokens), cache_create: \(turnUsage.cacheCreationTokens), cache_read: \(turnUsage.cacheReadTokens)")
             let elapsed = Int(Date().timeIntervalSince(iterationStart) * 1000)
             LastAPIRequestBody.shared.updateLatest(
                 usage: CapturedUsage(
@@ -5731,12 +5731,12 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             )
             #endif
 
-            // Generate session title early 鈥?after first LLM response (text or tool call)
+            // Generate session title early — after first LLM response (text or tool call)
             generateSessionTitleIfNeeded(toolEntries: toolEntries.map { (name: $0.name, args: $0.args) })
 
-            // Re-check bounds 鈥?messages may have been mutated during streaming.
+            // Re-check bounds — messages may have been mutated during streaming.
             guard msgIdx >= 0, msgIdx < messages.count else {
-                logger.error("鈿狅笍 Agent loop: msgIdx \(msgIdx) out of bounds after streaming, breaking")
+                logger.error("⚠️ Agent loop: msgIdx \(msgIdx) out of bounds after streaming, breaking")
                 hitTurnLimit = false
                 break
             }
@@ -5746,14 +5746,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // streamingUIUpdatesSuspended would be lost from the saved message.
             flushDeferredStreamingTextUpdateIfNeeded()
 
-            // Build assistant content for agentHistory 鈥?only new blocks from this iteration
+            // Build assistant content for agentHistory — only new blocks from this iteration
             var assistantParts: [AgentContentPart] = []
             let allBlocks = messages[msgIdx].blocks
             for i in min(committedBlockCount, allBlocks.count)..<allBlocks.count {
                 let block = allBlocks[i]
                 if case .text = block.kind {
                     // Prefer the fully-accumulated assistantText over block.content for the
-                    // LAST text block 鈥?block.content may be stale due to throttled UI updates.
+                    // LAST text block — block.content may be stale due to throttled UI updates.
                     let isLastTextBlock = !allBlocks[(i+1)..<allBlocks.count].contains(where: { $0.kind == .text })
                     let content = (isLastTextBlock && assistantText.count > block.content.count)
                         ? assistantText : block.content
@@ -5787,7 +5787,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 keepAliveSystemPrompt = userSystemPrompt
                 keepAliveTools = tools
                 keepAliveEntry = ProviderConfigStore.shared.entry(for: activeEntryId ?? "")
-                logger.info("馃敟 cache keep-alive: snapshot updated 鈥?session=\(sid.prefix(8)) history=\(self.agentHistory.count) tools=\(tools.count) sysPromptLen=\(userSystemPrompt.count) enhancedCache=\(self.enhancedCacheEnabled) cacheRead=\(turnUsage.cacheReadTokens) cacheCreate=\(turnUsage.cacheCreationTokens)")
+                logger.info("🔥 cache keep-alive: snapshot updated — session=\(sid.prefix(8)) history=\(self.agentHistory.count) tools=\(tools.count) sysPromptLen=\(userSystemPrompt.count) enhancedCache=\(self.enhancedCacheEnabled) cacheRead=\(turnUsage.cacheReadTokens) cacheCreate=\(turnUsage.cacheCreationTokens)")
                 CacheKeepAliveManager.shared.recordRequest(sessionId: sid, vm: self)
             }
 
@@ -5797,17 +5797,17 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 if let sig = tu.metadata?.thoughtSignature { sigMap[tu.id] = sig }
             }
 
-            // If no tool uses, this turn is done 鈥?persist and break.
+            // If no tool uses, this turn is done — persist and break.
             guard !toolEntries.isEmpty else {
-                logger.info("Agent loop ending 鈥?no tool calls. stopReason=\(String(describing: stopReason))")
+                logger.info("Agent loop ending — no tool calls. stopReason=\(String(describing: stopReason))")
 
                 // [T-ios-stale-resume-banner] This turn produced a complete
                 // assistant reply, so the conversation is no longer in an
                 // interrupted/resumable state. canResume is only cleared at the
-                // send/retry ENTRY points 鈥?if an earlier turn in this session
+                // send/retry ENTRY points — if an earlier turn in this session
                 // set it true (a prior interruption, a Stop, a transient empty
                 // response) and was then continued, a normally-finished turn
-                // never reset it, leaving the "Interrupted 鈥?tap Resume" banner
+                // never reset it, leaving the "Interrupted — tap Resume" banner
                 // dangling under a fully-answered message (seen on the weibo
                 // hot-search turn). Clear it here; the genuinely-incomplete
                 // sub-cases below re-set it to true.
@@ -5818,21 +5818,21 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     logger.warning("Agent loop ended with nil stopReason (stream closed unexpectedly)")
                     // [T-stream-drop-silent] A nil stopReason on the no-tool exit
                     // means the SSE ended WITHOUT the server sending a terminal
-                    // finish_reason/message_stop 鈥?the stream returned instead of
+                    // finish_reason/message_stop — the stream returned instead of
                     // throwing (a mid-flight throw would go through the fallback/
                     // retry path, not here). This is an abnormal interruption, not a
                     // normal completion: a normally-finished turn always carries a
-                    // concrete stopReason (endTurn/stop/鈥?. Previously we only
+                    // concrete stopReason (endTurn/stop/…). Previously we only
                     // surfaced this when the text was empty, so a *partial* reply
                     // (bytes arrived, then the connection dropped on weak/handoff
-                    // cellular 鈥?the "鏂祦鏃犳彁绀? report) was persisted silently as if
+                    // cellular — the "断流无提示" report) was persisted silently as if
                     // complete. Surface BOTH sub-cases now with a Resume entry, and
                     // distinguish the wording so a partial reply reads as truncated
                     // rather than empty.
                     if assistantText.isEmpty {
                         messages[msgIdx].error = AppLocalized("Response ended unexpectedly (no content received)")
                     } else {
-                        messages[msgIdx].error = AppLocalized("The connection dropped 鈥?this reply may be incomplete. Tap Resume to continue.")
+                        messages[msgIdx].error = AppLocalized("The connection dropped — this reply may be incomplete. Tap Resume to continue.")
                     }
                     canResume = true
                 } else if stopReason == .maxTokens {
@@ -5843,24 +5843,24 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // [T-ios-fable5-empty-response] Anthropic safety classifier declined the
                     // request (HTTP 200, stop_reason="refusal", input tokens billed, empty
                     // content). On Fable 5 this fires as a false-positive on ordinary turns
-                    // that carry the large Claude Code agentic system prompt + tool set 鈥?the
+                    // that carry the large Claude Code agentic system prompt + tool set — the
                     // exact reason the model detail page's Quick Test (no system prompt, no
                     // tools) succeeds while a real conversation returns empty. Retrying the
                     // identical request just gets declined again, so we surface it directly
                     // and steer the user to switch models rather than looping.
-                    logger.warning("Agent loop ended with stop_reason=refusal 鈥?model declined the request")
+                    logger.warning("Agent loop ended with stop_reason=refusal — model declined the request")
                     messages[msgIdx].error = AppLocalized("The model declined to respond to this request. Try rephrasing, or switch to a different model.")
                     canResume = true
                 } else if stopReason == .endTurn && assistantText.isEmpty
                             && (streamResult.reasoningContent ?? "").isEmpty {
-                    // Empty endTurn that survived all upstream retries 鈥?typically
+                    // Empty endTurn that survived all upstream retries — typically
                     // OpenAI gpt-5.5 on long contexts returning `finish_reason=stop`
                     // with no text/tool/reasoning. Surface it instead of silently
                     // dropping (ChatStore's empty-assistant filter would otherwise
                     // erase the row entirely).
                     logger.warning("Agent loop ended at endTurn with empty content")
                     // [T-error-persist-ios] If the context is nearly full, the empty
-                    // response is most likely a context-overflow symptom 鈥?steer the
+                    // response is most likely a context-overflow symptom — steer the
                     // user toward compacting rather than a blind retry.
                     // Re-fetch the entry from the store: `entry` was captured at
                     // loop start, so a context-window edit made during a long
@@ -5869,7 +5869,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     let maxCtx = effectiveContextWindow(for: freshModel)
                     let curCtx = estimateContextTokens()
                     if maxCtx > 0 && curCtx > Int(Double(maxCtx) * 0.7) {
-                        messages[msgIdx].error = AppLocalized("The model returned an empty response. The conversation context may be too large 鈥?try compacting or starting a new session.")
+                        messages[msgIdx].error = AppLocalized("The model returned an empty response. The conversation context may be too large — try compacting or starting a new session.")
                     } else {
                         messages[msgIdx].error = AppLocalized("Model returned an empty response. Please try again or switch models.")
                     }
@@ -5893,12 +5893,12 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 let uiBlockCount = await MainActor.run { msgIdx < messages.count ? messages[msgIdx].blocks.count : -1 }
                 logger.info("[BlocksLost] PERSIST final (no-tool) sid=\(sessionId?.prefix(8) ?? "nil") agentParts=\(assistantMessage.parts.count) uiBlocks=\(uiBlockCount)")
                 if turnCount > 0 && streamResult.assistantText.count < 10 {
-                    // [T-log-noise-privacy 2026-07-18] Content excerpt dropped 鈥?
+                    // [T-log-noise-privacy 2026-07-18] Content excerpt dropped —
                     // the char count + token counts carry the diagnostic signal.
                     logger.warning("[ModelDiag] SUSPICIOUS short final text after \(turnCount) tool turn(s): \(streamResult.assistantText.count) chars, sid=\(sessionId?.prefix(8) ?? "nil") outputTokens=\(turnUsage.outputTokens) contextTokens=\(turnUsage.latestContextTokens ?? 0)")
                 }
                 // [T-token-attribution-snapshot] activeEntryId is the entry that
-                // actually served this turn 鈥?failover reassigns it in place, so
+                // actually served this turn — failover reassigns it in place, so
                 // it names the backup model when one took over. Passing it here
                 // (rather than letting the persist layer look up the session) is
                 // what keeps attribution correct across a silent switch.
@@ -5920,7 +5920,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 // tool loop has fully converged (no tool calls this iteration) and
                 // its final assistant reply is now persisted. If the user queued a
                 // message mid-run, NOW inject it as a clean standalone user turn and
-                // keep looping so the model produces a dedicated response 鈥?instead
+                // keep looping so the model produces a dedicated response — instead
                 // of the old mid-loop drain that folded it into a tool_result and
                 // made it read as in-loop context for this turn. Errors above
                 // (canResume true) still inject: the user's new message takes
@@ -5934,7 +5934,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     // no longer in an interrupted/resumable state. Reset per-turn
                     // usage for the fresh assistant message.
                     // [T-ios-inloop-compact-freeze] msgIdx now points at the fresh
-                    // assistant message 鈥?retarget the stable anchor with it.
+                    // assistant message — retarget the stable anchor with it.
                     if msgIdx < messages.count { runMsgId = messages[msgIdx].id }
                     canResume = false
                     turnUsage = TokenUsage()
@@ -5946,7 +5946,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // Build assistant RawMessage now but defer DB write until tool results
             // are ready, so both can be persisted in a single SQLite transaction.
             let deferredAssistantRaw = await buildRawMessage(assistantMessage, thoughtSignatures: sigMap)
-            // Phase B: write the DB id back into agentHistory immediately 鈥?even though
+            // Phase B: write the DB id back into agentHistory immediately — even though
             // we defer the actual appendMessages to batch with the tool results below,
             // the id is deterministic and compact lookups rely on it.
             if let raw = deferredAssistantRaw, assistantAgentIdx < agentHistory.count {
@@ -5975,7 +5975,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // trimOldImagesFromHistory). When trim left agentHistory near the
             // 20-image cap, a fan-out batch of 5+ read_image calls would race
             // for the few remaining slots and emit text placeholders for the
-            // losers 鈥?even though the next turn's trim would have evicted
+            // losers — even though the next turn's trim would have evicted
             // the old images anyway. Net effect: concurrent read_image
             // silently lost frames for the user.
             //
@@ -5986,12 +5986,12 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             let imageBudgetActor = BatchImageBudget(initial: Self.kImageContextKeepCount)
 
             #if DEBUG
-            // [T-ios-concurrent-toolcall-dup-id] Per-batch dispatch trace 鈥?
+            // [T-ios-concurrent-toolcall-dup-id] Per-batch dispatch trace —
             // logs each tool_use's full id + blockIdx so we can see whether
             // parallel calls share ids or have collisions on toolUseId
             // when the cancel-bubble bug reproduces.
             let _batchBlockCount = (msgIdx >= 0 && msgIdx < self.messages.count) ? self.messages[msgIdx].blocks.count : -1
-            logger.info("[ConcurrentTools] BATCH START 鈥?entries=\(toolEntries.count) msgIdx=\(msgIdx) blocks=\(_batchBlockCount)")
+            logger.info("[ConcurrentTools] BATCH START — entries=\(toolEntries.count) msgIdx=\(msgIdx) blocks=\(_batchBlockCount)")
             for (idx, tu) in toolEntries.enumerated() {
                 logger.info("[ConcurrentTools]   DISPATCH [\(idx)] tu.id=\(tu.id) name=\(tu.name) blockIdx=\(tu.blockIdx)")
             }
@@ -6134,7 +6134,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // If user cancelled during tool execution, commit everything and stop.
             // History is now properly paired: assistant(tool_use) + user(tool_result).
             if cancelledDuringToolExecution || self.userDidCancel {
-                logger.info("鈴癸笍 User cancelled during tool execution 鈥?committed \(toolResultParts.count) tool result(s), stopping agent loop")
+                logger.info("⏹️ User cancelled during tool execution — committed \(toolResultParts.count) tool result(s), stopping agent loop")
                 self.prevCommittedBlockCount = self.committedBlockCount
                 committedBlockCount = messages[msgIdx].blocks.count
                 self.committedBlockCount = committedBlockCount
@@ -6145,7 +6145,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
 
             // [T-ios-queued-message-interrupt-on-toolclose] If the user queued a
             // prompt while tools were running, interrupt as soon as the CURRENT
-            // tool call closes (its tool_result is now built + persisted) 鈥?don't
+            // tool call closes (its tool_result is now built + persisted) — don't
             // keep grinding through the rest of the running plan. We break out of
             // the tool loop here; the post-loop drainQueuedPrompts() then lands the
             // queued prompt as a clean STANDALONE user turn and the model responds
@@ -6156,10 +6156,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // fold it into that tool_result as a trailing text block (Anthropic
             // requires consecutive same-role messages merged), so the model read
             // it as in-loop context for the previous turn and never gave it its
-            // own response (the #579 bug). Breaking 鈫?fresh turn avoids the merge
+            // own response (the #579 bug). Breaking → fresh turn avoids the merge
             // entirely while still inserting/un-queuing the message immediately.
             if !promptQueue.isEmpty {
-                logger.info("馃摠[QueueInterrupt] \(self.promptQueue.count) queued prompt(s) 鈥?interrupting after current tool call to start a standalone turn")
+                logger.info("📨[QueueInterrupt] \(self.promptQueue.count) queued prompt(s) — interrupting after current tool call to start a standalone turn")
                 self.prevCommittedBlockCount = self.committedBlockCount
                 committedBlockCount = messages[msgIdx].blocks.count
                 self.committedBlockCount = committedBlockCount
@@ -6168,7 +6168,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 // persists it as a standalone user turn, caches the just-finished
                 // assistant blocks, and starts a fresh assistant message. We then
                 // `continue` so the next iteration produces a dedicated response to
-                // the queued prompt 鈥?abandoning the rest of the running plan.
+                // the queued prompt — abandoning the rest of the running plan.
                 if await injectQueuedPromptsAsNewTurn(
                     msgIdx: &msgIdx,
                     committedBlockCount: &committedBlockCount,
@@ -6200,7 +6200,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     canResume = true
                 }
                 // [T-stream-drop-silent] nil stopReason after tool turns means the
-                // stream ended without a proper terminal event 鈥?same abnormal
+                // stream ended without a proper terminal event — same abnormal
                 // interruption as the no-tool exit above. Surface with content-aware
                 // wording + Resume instead of the old bare "ended unexpectedly".
                 if stopReason == nil && toolEntries.isEmpty {
@@ -6208,7 +6208,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                     if assistantText.isEmpty {
                         messages[msgIdx].error = AppLocalized("Response ended unexpectedly (no content received)")
                     } else {
-                        messages[msgIdx].error = AppLocalized("The connection dropped 鈥?this reply may be incomplete. Tap Resume to continue.")
+                        messages[msgIdx].error = AppLocalized("The connection dropped — this reply may be incomplete. Tap Resume to continue.")
                     }
                     canResume = true
                 }
@@ -6218,19 +6218,19 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         }
 
         // hitTurnLimit stays true only when the while-condition itself failed
-        // 鈥?meaning the model kept producing tool calls for maxAgentTurns
+        // — meaning the model kept producing tool calls for maxAgentTurns
         // iterations straight. Surface why we stopped + arm canResume so the
         // user can continue from here. Mirrors Android ChatViewModel.
         // finalizeAtTurnLimit. (Earlier draft used `turnCount >= max` which
         // false-positived: the `defer { turnCount += 1 }` runs even on break,
         // so a happy-path break on the final allowed iteration would inflate
         // turnCount to max and slap a fake "200 turns hit" error on every
-        // ordinary completion 鈥?exactly the v1.4.0-dev bug user hit.)
+        // ordinary completion — exactly the v1.4.0-dev bug user hit.)
         if hitTurnLimit, msgIdx >= 0, msgIdx < messages.count {
-            logger.warning("鈿狅笍 runAgentLoop hit maxAgentTurns=\(Self.maxAgentTurns) 鈥?finalizing as resumable")
+            logger.warning("⚠️ runAgentLoop hit maxAgentTurns=\(Self.maxAgentTurns) — finalizing as resumable")
             messages[msgIdx].error =
                 "Stopped after \(Self.maxAgentTurns) agent turns to prevent runaway tool use. " +
-                "The model kept calling tools without finishing 鈥?tap Resume to continue from here, " +
+                "The model kept calling tools without finishing — tap Resume to continue from here, " +
                 "or send a new message to start over."
             canResume = true
         }
@@ -6249,10 +6249,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
                 // [T-ios-concurrent-toolcall-dup-id] PRIMARY SUSPECT for the
                 // concurrent cancel-bubble bug: if outcome stitching drops an
                 // entry, that block stays .streaming and lands here.
-                logger.warning("[SafetyNet] force-closing .streaming 鈫?.cancelled toolUseId=\(block.toolUseId ?? "nil") kind=\(block.kind) content_len=\(block.content.count)")
+                logger.warning("[SafetyNet] force-closing .streaming → .cancelled toolUseId=\(block.toolUseId ?? "nil") kind=\(block.kind) content_len=\(block.content.count)")
                 block.toolStatus = .cancelled
             case .running:
-                logger.warning("[SafetyNet] force-closing .running 鈫?.cancelled toolUseId=\(block.toolUseId ?? "nil") kind=\(block.kind) content_len=\(block.content.count)")
+                logger.warning("[SafetyNet] force-closing .running → .cancelled toolUseId=\(block.toolUseId ?? "nil") kind=\(block.kind) content_len=\(block.content.count)")
                 block.toolStatus = .cancelled
             default:
                 break
@@ -6281,10 +6281,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // string but threw the parse away, leaving `block.cachedMarkdown` nil
         // for messages loaded from DB (loadSession calls this for every text
         // block). The SelectableMarkdownView render path then re-ran cmark on
-        // EVERY updateUIView 鈥?and for table-containing messages (which
+        // EVERY updateUIView — and for table-containing messages (which
         // [TablePathFix] forces through fresh render, bypassing
-        // cachedAttributedString) that re-parse fired 6鈥?2脳 per scroll-decel
-        // second, dropping 5鈥? frames. Caching the parse makes the render path
+        // cachedAttributedString) that re-parse fired 6–12× per scroll-decel
+        // second, dropping 5–8 frames. Caching the parse makes the render path
         // hit `cachedContent` (skip re-parse) AND keys its content-hash off the
         // stable `blocks.hashValue` so the per-coordinator hash-skip can land.
         // No extra work: we were already computing this MarkdownContent here.
@@ -6298,11 +6298,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     @MainActor
     func setStreamingUIUpdatesSuspended(_ suspended: Bool) {
         guard streamingUIUpdatesSuspended != suspended else { return }
-        // [T-ios-scroll-suspend-leak] Full lifecycle trace of every true鈫攆alse
+        // [T-ios-scroll-suspend-leak] Full lifecycle trace of every true↔false
         // transition. When UI/DB inconsistency is reported, this lets us see
         // whether a SUSPEND ever got a matching RESUME (the leak = a SUSPEND with
         // no RESUME before the session was switched away). `caller` is the direct
-        // caller frame (scrollViewWillBeginDragging / scenePhase / openSession 鈥?.
+        // caller frame (scrollViewWillBeginDragging / scenePhase / openSession …).
         let caller = Thread.callStackSymbols.count > 1 ? Self.shortFrame(Thread.callStackSymbols[1]) : "?"
         logger.info("[SuspendState] \(suspended ? "SUSPEND" : "RESUME") sid=\(sessionId?.prefix(8).description ?? "nil") caller=\(caller)")
         if suspended {
@@ -6317,7 +6317,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // [T-ios-tool-status-desync] Republish so tool-status views
             // (FloatingToolBar, ToolStatusBar) pick up any toolBlocks /
             // tool_use mutations that landed while suspended. Without this,
-            // @Published only fires on assignment 鈥?in-place mutations to
+            // @Published only fires on assignment — in-place mutations to
             // `messages` during the suspend window are invisible to
             // subscribers. Mirrors setSuspendedForTransition(false).
             objectWillChange.send()
@@ -6348,7 +6348,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // snapshot), in addition to the republish below.
             clearStreamingUIUpdatesSuspended()
             // Republish so the new (or returning) message-list binding picks
-            // up the current `messages` snapshot 鈥?Published only fires on
+            // up the current `messages` snapshot — Published only fires on
             // assignment, so any mutations that occurred during suspend are
             // now reflected in `messages` but no subscriber has been notified.
             objectWillChange.send()
@@ -6386,7 +6386,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // If this is the FINAL flush (cacheAttributedString=true), the content will be
             // deferred until the sheet is dismissed. If the sheet never dismisses properly,
             // the cell stays empty.
-            logger.info("[StreamText] DEFERRED 鈥?uiSuspended=true text len=\(text.count) cacheAttr=\(shouldCacheAttributedString) blockId=\(block.id)")
+            logger.info("[StreamText] DEFERRED — uiSuspended=true text len=\(text.count) cacheAttr=\(shouldCacheAttributedString) blockId=\(block.id)")
             let existing = deferredStreamingTextUpdates.first(where: {
                 $0.messageId == message.id && $0.blockId == block.id
             })
@@ -6442,14 +6442,14 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // When content transitions from blank to visible, signal the collection
         // view to reconfigure the cell. UIHostingConfiguration doesn't always
         // trigger preferredLayoutAttributesFitting when the SwiftUI body changes
-        // from emitting nothing (EmptyView) to emitting content 鈥?the cell can
+        // from emitting nothing (EmptyView) to emitting content — the cell can
         // stay at ~0 height indefinitely without this explicit nudge.
         if wasBlank && hasVisible,
            let message = messages.first(where: { $0.blocks.contains(where: { $0.id == block.id }) }) {
             let prefix = String(text.prefix(30))
             let blockIdx = message.blocks.firstIndex(where: { $0.id == block.id }) ?? -1
             let prevBlockKind: String = blockIdx > 0 ? "\(message.blocks[blockIdx - 1].kind)" : "none"
-            logger.info("[TextDrift] empty鈫抐illed blockIdx=\(blockIdx) prevBlockKind=\(prevBlockKind) len=\(text.count) text=\"\(prefix)\"")
+            logger.info("[TextDrift] empty→filled blockIdx=\(blockIdx) prevBlockKind=\(prevBlockKind) len=\(text.count) text=\"\(prefix)\"")
             blockContentFilledSignal.send((messageId: message.id, blockId: block.id))
         }
     }
@@ -6484,7 +6484,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     @Published var clearChatConfirmRequested = false
 
     /// Text saved before showing slash menu over existing input.
-    /// When non-nil, the menu was opened via the "/" button while text existed 鈥?
+    /// When non-nil, the menu was opened via the "/" button while text existed —
     /// executing a command should restore this text instead of clearing it.
     var savedInputBeforeSlash: String?
     /// Caret offset saved alongside `savedInputBeforeSlash`.
@@ -6508,7 +6508,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// nil = user hasn't explicitly set one; fall back to the default group's level.
     private var pendingThinkingLevel: ThinkingLevel?
 
-    /// Set thinking level 鈥?persists if session exists, otherwise holds in memory.
+    /// Set thinking level — persists if session exists, otherwise holds in memory.
     func setThinkingLevel(_ level: ThinkingLevel) {
         let maxLevel = resolveCurrentEntry()?.effectiveMaxThinkingLevel ?? .xhigh
         let clamped = level == .off ? level : min(level, maxLevel)
@@ -6533,15 +6533,15 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// Current thinking level for this session.
     ///
     /// [T-ios-stale-thinking-level-display] The stored value can exceed the
-    /// active model's current ceiling 鈥?e.g. a session/group config persisted
+    /// active model's current ceiling — e.g. a session/group config persisted
     /// `.ultra` (or `.max`) while a model's `effectiveMaxThinkingLevel` was higher,
-    /// then the catalog cap was tightened (sol/terra .ultra鈫?max, etc.). The write
+    /// then the catalog cap was tightened (sol/terra .ultra→.max, etc.). The write
     /// path (`setThinkingLevel`) clamps, but a value persisted under a looser cap
     /// is never rewritten, so a raw read would surface a level the model no longer
-    /// supports 鈥?the "is thinking鈥? pill would show "Ultra/鏋侀檺" when the user's
+    /// supports — the "is thinking…" pill would show "Ultra/极限" when the user's
     /// effective (and wire-sent) level is really "Max". Clamp on read so the
     /// displayed level always matches what will actually be requested (the request
-    /// path re-clamps per-model too 鈥?AgentProvider: min(level, catalogMax)).
+    /// path re-clamps per-model too — AgentProvider: min(level, catalogMax)).
     var currentThinkingLevel: ThinkingLevel {
         let stored: ThinkingLevel = {
             if let sid = sessionId, let cfg = ProviderConfigStore.shared.inferenceConfig(for: sid) {
@@ -6554,7 +6554,7 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         let clamped = min(stored, entry.effectiveMaxThinkingLevel)
         // [T-thinking-levels-data-driven] The offered set can be SPARSE (a model
         // declaring ["high","max"] offers only High/Max), and a level persisted
-        // before that was known 鈥?or carried over from another model 鈥?may not
+        // before that was known — or carried over from another model — may not
         // be in it. Snap onto the nearest offered tier at or below, mirroring
         // `clampEffort`'s prefer-downgrade rule, so the pill and the checkmark
         // agree with the value actually sent.

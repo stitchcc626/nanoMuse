@@ -82,23 +82,33 @@ enum NanoMuseInProcessHands {
     }
 
     /// WDA's XML uses <XCUIElementTypeButton label="..." value="..." x="..." .../>.
+    /// Parsed by hand so no XML parser needs to be added to the target.
     private static func parse(_ xml: String) -> [NanoMuseHands.Element] {
         var elements: [NanoMuseHands.Element] = []
-        let scanner = Scanner(string: xml)
-        while !scanner.isAtEnd {
-            guard scanner.scanString("<XCUIElementType") != nil else {
-                _ = scanner.scanCharacter()
-                continue
+        var position = xml.startIndex
+        while position < xml.endIndex {
+            guard let start = xml.range(of: "<XCUIElementType", range: position..<xml.endIndex) else { break }
+            let tagStart = xml.index(start.lowerBound, offsetBy: "<XCUIElementType".count)
+            let tagEnd = xml[tagStart...].firstIndex(of: " ") ?? xml[tagStart...].firstIndex(of: ">") ?? xml.endIndex
+            let tag = String(xml[tagStart..<tagEnd])
+            guard let tagClose = xml[tagEnd...].firstIndex(of: ">") else { break }
+            let attributesText = String(xml[tagStart..<tagClose])
+            var attributes: [String: String] = [:]
+            var cursor = attributesText.startIndex
+            while cursor < attributesText.endIndex {
+                guard let equal = attributesText[cursor...].firstIndex(of: "=") else { break }
+                let key = String(attributesText[cursor..<equal])
+                    .trimmingCharacters(in: .whitespaces)
+                let quoteStart = attributesText.index(after: equal)
+                guard quoteStart < attributesText.endIndex,
+                      attributesText[quoteStart] == "\"" else { break }
+                let valueStart = attributesText.index(after: quoteStart)
+                guard let valueEnd = attributesText[valueStart...].firstIndex(of: "\"") else { break }
+                attributes[key] = String(attributesText[valueStart..<valueEnd])
+                cursor = attributesText.index(after: valueEnd)
             }
-            var tag = ""
-            scanner.scanUpToString(" ", into: &tag)
             var element = NanoMuseHands.Element()
             element.type = tag
-            var attributes: [String: String] = [:]
-            while let key = scanAttributeName(scanner), let value = scanAttributeValue(scanner) {
-                attributes[key] = value
-                if scanner.scanString("/>") != nil { break }
-            }
             element.label = attributes["label"] ?? ""
             element.value = attributes["value"] ?? ""
             element.identifier = attributes["name"] ?? attributes["identifier"] ?? ""
@@ -111,22 +121,9 @@ enum NanoMuseInProcessHands {
             if element.frameW > 0, element.frameH > 0, !element.text.isEmpty {
                 elements.append(element)
             }
+            position = xml.index(after: tagClose)
         }
         return elements
-    }
-
-    private static func scanAttributeName(_ scanner: Scanner) -> String? {
-        var name = ""
-        guard scanner.scanUpToString("=", into: &name), scanner.scanString("=") != nil else { return nil }
-        return name.trimmingCharacters(in: .whitespaces)
-    }
-
-    private static func scanAttributeValue(_ scanner: Scanner) -> String? {
-        guard scanner.scanString("\"") != nil else { return nil }
-        var value = ""
-        scanner.scanUpToString("\"", into: &value)
-        _ = scanner.scanString("\"")
-        return value
     }
 
     // MARK: - Act

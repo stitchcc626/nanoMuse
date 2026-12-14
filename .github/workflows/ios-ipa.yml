@@ -111,6 +111,8 @@ jobs:
           echo "idevice ready"
 
       - name: Hands native launcher (Rust static library for the phone)
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "16.0"
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"

@@ -132,20 +132,50 @@ struct PrepareConfig {
 }
 
 /// Mounts the developer disk image over the loopback, blocking. See poki_launcher.h.
+///
+/// Runs on a thread of its own with a large stack: the async state machines of the idevice stack
+/// need far more than the ~544 KB stack a Swift concurrency worker thread has (running them
+/// there overflowed the stack and faulted on the stack guard page). A panic in the helper is
+/// reported as a failure instead of ending the app.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn poki_ddi_prepare(config_json: *const c_char) -> *mut c_char {
-    pin_crypto_provider();
     let Some(text) = (unsafe { read_str(config_json) }) else { return std::ptr::null_mut() };
-    let Ok(value) = serde_json::from_str::<Value>(&text) else { return std::ptr::null_mut() };
-    let Some(pairing_file) = value["pairing_file"].as_str() else { return std::ptr::null_mut() };
+    let joined = std::thread::Builder::new()
+        .name("nanomuse-ddi".into())
+        .stack_size(16 * 1024 * 1024)
+        .spawn(move || prepare_blocking(&text))
+        .and_then(|handle| {
+            handle
+                .join()
+                .map_err(|_| std::io::Error::new(std::io::ErrorKind::Other, "the helper panicked"))
+        });
+    let result = match joined {
+        Ok(value) => value,
+        Err(error) => json!({
+            "ok": false,
+            "code": "launcher",
+            "detail": format!("the developer disk image helper failed: {error}"),
+            "fix": "Try again; if it keeps failing, restart nanoMuse.",
+        }),
+    };
+    CString::new(result.to_string()).map(CString::into_raw).unwrap_or(std::ptr::null_mut())
+}
+
+fn prepare_blocking(text: &str) -> Value {
+    pin_crypto_provider();
+    let Ok(value) = serde_json::from_str::<Value>(text) else {
+        return json!({"ok": false, "code": "config", "detail": "the launcher configuration is not valid JSON"});
+    };
+    let Some(pairing_file) = value["pairing_file"].as_str() else {
+        return json!({"ok": false, "code": "config", "detail": "the launcher configuration has no pairing file"});
+    };
     let config = PrepareConfig {
         device_address: value["device_address"].as_str().and_then(|s| s.parse().ok()).unwrap_or(IpAddr::from([10, 7, 0, 1])),
         pairing_file: pairing_file.into(),
         host_name: value["host_name"].as_str().map(String::from),
         ddi_dir: value["ddi_dir"].as_str().unwrap_or_default().to_string(),
     };
-    let result = runtime().block_on(prepare(&config));
-    CString::new(result.to_string()).map(CString::into_raw).unwrap_or(std::ptr::null_mut())
+    runtime().block_on(prepare(&config))
 }
 
 fn failure(f: &device::Failure) -> Value {

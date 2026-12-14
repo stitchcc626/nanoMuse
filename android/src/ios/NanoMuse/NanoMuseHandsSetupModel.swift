@@ -250,7 +250,9 @@ final class NanoMuseHandsSetupModel: ObservableObject {
         let pairingFile = NanoMuseHandsFiles.pairingFile
         let ddi = NanoMuseHandsFiles.ddiDirectory
         Task.detached(priority: .userInitiated) {
-            let result = NanoMuseHandsNative.prepareDDI(pairingFile: pairingFile, ddiDir: ddi)
+            let result = await NanoMuseHandsWorker.run {
+                NanoMuseHandsNative.prepareDDI(pairingFile: pairingFile, ddiDir: ddi)
+            }
             guard result["ok"] as? Bool == true else {
                 let code = result["code"] as? String ?? ""
                 let detail = result["detail"] as? String ?? "unknown error"
@@ -267,7 +269,7 @@ final class NanoMuseHandsSetupModel: ObservableObject {
                 self.session = .preparing("Opening the automation session…")
                 NanoMuseHandsBackgroundKeeper.shared.start()
             }
-            let prep = NanoMuseInProcessHands.prepare()
+            let prep = await NanoMuseHandsWorker.run { NanoMuseInProcessHands.prepare() }
             let opened = prep["ok"] as? Bool == true
             await MainActor.run {
                 if opened {
@@ -283,7 +285,7 @@ final class NanoMuseHandsSetupModel: ObservableObject {
 
     func stopAutomation() {
         NanoMuseHandsBackgroundKeeper.shared.stop()
-        Task.detached(priority: .userInitiated) { NanoMuseInProcessHands.close() }
+        Task { await NanoMuseHandsWorker.run { NanoMuseInProcessHands.close() } }
         session = .idle
     }
 

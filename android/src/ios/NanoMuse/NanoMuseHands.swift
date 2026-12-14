@@ -74,9 +74,9 @@ extension NanoMuseHands {
     /// is on the iPhone's screen, not only nanoMuse. Every PKInProcess call blocks, so it hops off
     /// the main actor to a worker queue.
     static func lookAny() async -> String {
-        await Task.detached(priority: .userInitiated) {
+        await NanoMuseHandsWorker.run {
             NanoMuseInProcessHands.look()
-        }.value
+        }
     }
 
     static func doAny(_ arguments: String) async -> String {
@@ -88,9 +88,9 @@ extension NanoMuseHands {
         if let tap = object["tap"] {
             var x = 0.0, y = 0.0
             if let number = tap as? Int, number >= 1 {
-                let tree = await Task.detached(priority: .userInitiated) {
+                let tree = await NanoMuseHandsWorker.run {
                     NanoMuseInProcessHands.look()
-                }.value
+                }
                 let elements = parseLines(tree)
                 guard number <= elements.count else {
                     return "Hands action failed: no element numbered " + String(number) + "; call hands_look first."
@@ -104,39 +104,39 @@ extension NanoMuseHands {
             } else {
                 return "Hands action failed: tap needs a number from hands_look or [x, y]."
             }
-            actions.append(await Task.detached(priority: .userInitiated) {
+            actions.append(await NanoMuseHandsWorker.run {
                 NanoMuseInProcessHands.tap(x, y)
-            }.value)
+            })
         }
         if let text = object["type"] as? String {
             let value = text
-            actions.append(await Task.detached(priority: .userInitiated) {
+            actions.append(await NanoMuseHandsWorker.run {
                 NanoMuseInProcessHands.type(value)
-            }.value)
+            })
         }
         if let key = object["key"] as? String {
             let value = keyText(key)
-            actions.append(await Task.detached(priority: .userInitiated) {
+            actions.append(await NanoMuseHandsWorker.run {
                 NanoMuseInProcessHands.type(value)
-            }.value)
+            })
         }
         if let swipe = object["swipe"] {
             let direction = swipeDirection(swipe)
-            actions.append(await Task.detached(priority: .userInitiated) {
+            actions.append(await NanoMuseHandsWorker.run {
                 NanoMuseInProcessHands.swipe(direction)
-            }.value)
+            })
         }
         if let launch = object["launch"] as? String {
             let value = launch
-            actions.append(await Task.detached(priority: .userInitiated) {
+            actions.append(await NanoMuseHandsWorker.run {
                 NanoMuseInProcessHands.launch(value)
-            }.value)
+            })
         }
         if let button = object["button"] as? String {
             let value = button
-            actions.append(await Task.detached(priority: .userInitiated) {
+            actions.append(await NanoMuseHandsWorker.run {
                 NanoMuseInProcessHands.press(value)
-            }.value)
+            })
         }
         if let wait = object["wait"] as? Int {
             let ms = max(0, min(wait, 10_000))

@@ -23,4 +23,4 @@ rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", 
 opt-level = "s"
 lto = true
 codegen-units = 1
-panic = "abort"
+panic = "unwind"

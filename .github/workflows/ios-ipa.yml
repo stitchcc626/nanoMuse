@@ -1,0 +1,121 @@
+name: ios-ipa
+
+# Builds the iPhone app unsigned and packages a Payload/ .ipa as an artifact.
+# No Apple credentials: CODE_SIGNING_ALLOWED=NO, so the download re-signs with its own
+# certificate (Sideloadly, a developer profile) before installing.
+#
+# The native dependencies are built from source, as android/BUILDING.md describes:
+# LAME, FFmpeg, iSH, the Alpine rootfs and rclone. That is the long part of a first run;
+# the cache below makes the next run short.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 300
+    env:
+      GO_VERSION: "1.25"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Toolchain report
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | head -30
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: android/deps/rclone-mobile/go.sum
+
+      - name: Homebrew packages (iSH kernel and rootfs tooling)
+        run: brew install ninja meson llvm lld libarchive pkg-config
+
+      - name: Build-time configuration
+        working-directory: android/src/ios
+        run: cp Configs/ProviderCustomization.xcconfig.example Configs/ProviderCustomization.xcconfig
+
+      - name: Native dependency cache
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            android/deps/libs
+            android/deps/include
+            android/deps/resources
+            android/deps/frameworks
+            android/deps/lame-build
+          key: ios-deps-${{ runner.os }}-${{ hashFiles('android/deps/*.sh', 'android/deps/ffmpeg-patch/**', 'android/deps/rclone-mobile/**') }}
+
+      - name: iSH kernel sources, when the copy has none
+        run: |
+          # The linux submodule (kernel headers and the guest build) is not part of this
+          # copy: it is hundreds of megabytes and only needed here, once. Fetch it shallow.
+          if [ ! -f android/deps/ish/deps/linux/include/linux/kconfig.h ]; then
+            rm -rf android/deps/ish/deps/linux
+            git clone --depth 1 https://github.com/ish-app/linux.git android/deps/ish/deps/linux
+          fi
+          ls android/deps/ish/deps/linux | head -10
+
+      - name: Make the build scripts runnable
+        run: |
+          # A copy made on a filesystem without the executable bit loses it; the deps
+          # scripts are invoked directly, so put it back.
+          find android -name '*.sh' -type f -print0 | xargs -0 -r chmod +x
+
+      - name: Native dependencies (LAME, FFmpeg, iSH, Alpine rootfs, rclone)
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        working-directory: android
+        run: |
+          ./deps/build_lame.sh
+          ./deps/build_ffmpeg.sh
+          ./deps/build_ish.sh
+          ./deps/prepare_alpine_rootfs.sh
+          ./deps/build_rclone_ios.sh
+
+      - name: Archive, unsigned
+        working-directory: android/src/ios
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild archive \
+            -project Minis.xcodeproj -scheme Minis -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Minis.xcarchive" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= \
+            -skipPackagePluginValidation -skipMacroValidation \
+            2>&1 | tee build/archive.log | grep -E "error:|/NanoMuse/.*warning:|BUILD|ARCHIVE" || true
+          grep -q "ARCHIVE SUCCEEDED" build/archive.log
+
+      - name: Package the IPA
+        run: |
+          set -euo pipefail
+          APP="$(find "$RUNNER_TEMP/Minis.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -1)"
+          echo "app: $APP"
+          ls -la "$APP"
+          mkdir -p "$RUNNER_TEMP/pkg/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/pkg/Payload/"
+          cd "$RUNNER_TEMP/pkg"
+          zip -qry "$RUNNER_TEMP/nanoMuse-unsigned.ipa" Payload
+          ls -l "$RUNNER_TEMP/nanoMuse-unsigned.ipa"
+          unzip -l "$RUNNER_TEMP/nanoMuse-unsigned.ipa" | head -20
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: ${{ runner.temp }}/nanoMuse-unsigned.ipa
+          if-no-files-found: error

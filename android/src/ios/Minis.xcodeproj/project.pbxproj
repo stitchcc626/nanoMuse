@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E5HN00001 /* InProcess.m in Sources */ = {isa = PBXBuildFile; fileRef = E5HN00011 /* InProcess.m */; };
+		E5HN00002 /* RecoveredNative.m in Sources */ = {isa = PBXBuildFile; fileRef = E5HN00012 /* RecoveredNative.m */; };
 		21FED4B7BB6F6D9476C9992E /* VoiceProvider+System.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88993FC8E3F0199C6638F664 /* VoiceProvider+System.swift */; };
 		241D530017827D7F0EB604DE /* VoiceProviderFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2941B643B8A2F048A2B154E /* VoiceProviderFactory.swift */; };
 		2A4FD49F872431D703328384 /* VoiceOutputPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 424510790AF3FB2452D3CCE3 /* VoiceOutputPlayer.swift */; };
@@ -609,6 +611,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		E5HN00011 /* InProcess.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = InProcess.m; sourceTree = "<group>"; };
+		E5HN00012 /* RecoveredNative.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RecoveredNative.m; sourceTree = "<group>"; };
+		E5HN00021 /* InProcess.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = InProcess.h; sourceTree = "<group>"; };
+		E5HN00022 /* DuoDisplayMatch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DuoDisplayMatch.h; sourceTree = "<group>"; };
+		E5HN00023 /* RecoveredNative.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RecoveredNative.h; sourceTree = "<group>"; };
 		0ED149397BEA7E0408C92688 /* GroupVoiceModelsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GroupVoiceModelsView.swift; sourceTree = "<group>"; };
 		0F5379380323FA8C6477708C /* GroupSlotPicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GroupSlotPicker.swift; sourceTree = "<group>"; };
 		16FF3462D09402F14B610CD6 /* VoiceWaveformView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceWaveformView.swift; sourceTree = "<group>"; };
@@ -1483,7 +1490,8 @@
 				E52000030 /* Providers */,
 				E5W000010 /* WebApp */,
 				E5B000030 /* iSH */,
-				E5L000030 /* NativeOffloads */,
+				E5HN00030 /* HandsNative */,
+		E5L000030 /* NativeOffloads */,
 				E54000030 /* Debug */,
 				E5CR00100 /* Diagnostics */,
 				4E4D0000000000000000AA01 /* NanoMuse */,
@@ -2869,6 +2877,8 @@
 				E5L200042 /* MapsOffload.m in Sources */,
 				E5L200052 /* NLPOffload.m in Sources */,
 				E5L200062 /* AlarmOffload.m in Sources */,
+			E5HN00001 /* InProcess.m in Sources */,
+			E5HN00002 /* RecoveredNative.m in Sources */,
 				E5L200064 /* AlarmOffloadBridge.swift in Sources */,
 				E5L200072 /* MediaOffload.m in Sources */,
 				E5L200082 /* SpeakOffload.m in Sources */,
@@ -3284,6 +3294,7 @@
 					"$(SRCROOT)/../../deps/include",
 					"$(SRCROOT)/../../deps/include/ish",
 					"$(SRCROOT)/NativeOffloads",
+					"$(SRCROOT)/HandsNative",
 					"$(SRCROOT)/../../deps/frameworks/FFmpeg.framework/Headers",
 					"$(SRCROOT)/Vendor/cppjieba/include",
 				);
@@ -3313,6 +3324,7 @@
 					"$(SRCROOT)/../../deps/include",
 					"$(SRCROOT)/../../deps/include/ish",
 					"$(SRCROOT)/NativeOffloads",
+					"$(SRCROOT)/HandsNative",
 					"$(SRCROOT)/../../deps/frameworks/FFmpeg.framework/Headers",
 					"$(SRCROOT)/Vendor/cppjieba/include",
 				);
@@ -3479,6 +3491,7 @@
 					"$(SRCROOT)/../../deps/include",
 					"$(SRCROOT)/../../deps/include/ish",
 					"$(SRCROOT)/NativeOffloads",
+					"$(SRCROOT)/HandsNative",
 					"$(SRCROOT)/../../deps/frameworks/FFmpeg.framework/Headers",
 					"$(SRCROOT)/Vendor/cppjieba/include",
 				);
@@ -3534,6 +3547,7 @@
 					"$(SRCROOT)/../../deps/include",
 					"$(SRCROOT)/../../deps/include/ish",
 					"$(SRCROOT)/NativeOffloads",
+					"$(SRCROOT)/HandsNative",
 					"$(SRCROOT)/../../deps/frameworks/FFmpeg.framework/Headers",
 					"$(SRCROOT)/Vendor/cppjieba/include",
 				);
@@ -3860,5 +3874,18 @@
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
+	E5HN00030 /* HandsNative */ = {
+		isa = PBXGroup;
+		children = (
+			E5HN00011 /* InProcess.m */,
+			E5HN00012 /* RecoveredNative.m */,
+			E5HN00021 /* InProcess.h */,
+			E5HN00022 /* DuoDisplayMatch.h */,
+			E5HN00023 /* RecoveredNative.h */,
+		);
+		path = HandsNative;
+		sourceTree = "<group>";
+	};
+
 	rootObject = E51000060 /* Project object */;
 }

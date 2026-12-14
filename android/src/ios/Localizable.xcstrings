@@ -170138,6 +170138,419 @@
           }
         }
       }
+    },
+    "Runner address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner 地址"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner 位址"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner アドレス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "러너 주소"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner-Adresse"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dirección del runner"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresse du runner"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адрес раннера"
+          }
+        }
+      }
+    },
+    "Checking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检查"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在檢查"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확인 중"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprobando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérification"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка"
+          }
+        }
+      }
+    },
+    "Check the connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the connection"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查连接"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檢查連線"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続を確認"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결 확인"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindung prüfen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprobar la conexión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier la connexion"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить соединение"
+          }
+        }
+      }
+    },
+    "Not checked yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not checked yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没检查。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還沒檢查。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ確認していません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 확인하지 않았습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch nicht geprüft."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no comprobado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas encore vérifié."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё не проверено."
+          }
+        }
+      }
+    },
+    "Enter the address of WebDriverAgent on this phone, usually http://127.0.0.1:8100 with a loopback tunnel. Developer Mode and Automation Mode must be on, and the runner must be trusted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the address of WebDriverAgent on this phone, usually http://127.0.0.1:8100 with a loopback tunnel. Developer Mode and Automation Mode must be on, and the runner must be trusted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填这台手机上 WebDriverAgent 的地址，配合回环隧道通常是 http://127.0.0.1:8100。需要打开开发者模式和自动化模式，并信任这个 runner。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填這台手機上 WebDriverAgent 的位址，搭配回環隧道通常是 http://127.0.0.1:8100。需要開啟開發者模式和自動化模式，並信任這個 runner。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この iPhone 上の WebDriverAgent のアドレスを入力します。ループバックトンネルを使う場合は通常 http://127.0.0.1:8100 です。開発者モードと自動化モードをオンにし、ランナーを信頼する必要があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 iPhone의 WebDriverAgent 주소를 입력하세요. 루프백 터널을 쓰면 보통 http://127.0.0.1:8100입니다. 개발자 모드와 자동화 모드를 켜고 러너를 신뢰해야 합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib die Adresse von WebDriverAgent auf diesem iPhone ein, mit Loopback-Tunnel meist http://127.0.0.1:8100. Entwicklermodus und Automatisierung müssen an sein, und der Runner muss vertraut werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe la dirección de WebDriverAgent en este iPhone, normalmente http://127.0.0.1:8100 con un túnel de loopback. Activa el modo desarrollador y la automatización, y confía en el runner."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez l'adresse de WebDriverAgent sur cet iPhone, généralement http://127.0.0.1:8100 avec un tunnel loopback. Le mode développeur et l'automatisation doivent être actifs, et le runner doit être approuvé."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите адрес WebDriverAgent на этом iPhone: обычно http://127.0.0.1:8100 при туннеле loopback. Включите режим разработчика и автоматизацию и доверьте раннеру."
+          }
+        }
+      }
+    },
+    "Then tell the agent to look at the screen and tap or type. Each action goes to the runner on this phone; nothing is sent to nanoMuse Cloud.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Then tell the agent to look at the screen and tap or type. Each action goes to the runner on this phone; nothing is sent to nanoMuse Cloud."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "然后让 agent 看屏幕并点击或输入。每个动作都发到这台手机上的 runner，不会经过 nanoMuse Cloud。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "然後讓 agent 看螢幕並點擊或輸入。每個動作都送到這台手機上的 runner，不會經過 nanoMuse Cloud。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あとはエージェントに画面を見てタップや入力を指示します。操作はすべてこの iPhone のランナーに送られ、nanoMuse Cloud には送られません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그다음 에이전트에게 화면을 보고 탭하거나 입력하도록 지시하세요. 모든 동작은 이 iPhone의 러너로 전송되며 nanoMuse Cloud로 전송되지 않습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sag danach dem Agenten, den Bildschirm anzusehen und zu tippen oder zu schreiben. Jede Aktion geht an den Runner auf diesem iPhone, nichts an nanoMuse Cloud."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luego pide al agente que mire la pantalla y toque o escriba. Cada acción va al runner de este iPhone; nada se envía a nanoMuse Cloud."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demandez ensuite à l'agent de regarder l'écran et de taper ou saisir. Chaque action va au runner de cet iPhone, rien n'est envoyé à nanoMuse Cloud."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Затем попросите агента посмотреть экран и нажать или ввести текст. Все действия идут раннеру на этом iPhone и не отправляются в nanoMuse Cloud."
+          }
+        }
+      }
+    },
+    "Hands reads the foreground app's accessibility tree through a runner on this phone and sends taps, typing and swipes back. Developer Mode and Automation Mode must be on, and the runner needs a loopback tunnel. The agent can act inside nanoMuse without it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands reads the foreground app's accessibility tree through a runner on this phone and sends taps, typing and swipes back. Developer Mode and Automation Mode must be on, and the runner needs a loopback tunnel. The agent can act inside nanoMuse without it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands 通过这台手机上的 runner 读取前台应用的无障碍树，并把点击、输入和滑动发回去。需要打开开发者模式和自动化模式，runner 还需要回环隧道。不配置也仍可在 nanoMuse 内操作。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands 透過這台手機上的 runner 讀取前景 App 的無障礙樹，並把點擊、輸入和滑動送回去。需要開啟開發者模式和自動化模式，runner 也需要回環隧道。不設定仍可在 nanoMuse 內操作。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands はこの iPhone のランナー経由でフォアグラウンド App のアクセシビリティツリーを読み取り、タップや入力、スワイプを送ります。開発者モードと自動化モード、ループバックトンネルが必要です。なくても nanoMuse 内では操作できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands는 이 iPhone의 러너를 통해 전면 앱의 접근성 트리를 읽고 탭, 입력, 스와이프를 보냅니다. 개발자 모드와 자동화 모드, 루프백 터널이 필요합니다. 없어도 nanoMuse 내부에서는 동작합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands liest den Accessibility-Baum der Vordergrund-App über einen Runner auf diesem iPhone und sendet Tippen, Eingaben und Wischen zurück. Entwicklermodus, Automatisierung und ein Loopback-Tunnel sind nötig. Ohne Runner kann der Agent nur innerhalb von nanoMuse handeln."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands lee el árbol de accesibilidad de la app en primer plano mediante un runner en este iPhone y envía toques, texto y deslizamientos. Necesita el modo desarrollador, la automatización y un túnel loopback. Sin él, el agente sigue actuando dentro de nanoMuse."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands lit l'arbre d'accessibilité de l'app au premier plan via un runner sur cet iPhone et renvoie taps, saisies et gestes. Le mode développeur, l'automatisation et un tunnel loopback sont nécessaires. Sans lui, l'agent agit toujours dans nanoMuse."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hands читает дерево доступности приложения на переднем плане через раннер на этом iPhone и отправляет нажатия, ввод и свайпы. Нужны режим разработчика, автоматизация и туннель loopback. Без него агент работает внутри nanoMuse."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

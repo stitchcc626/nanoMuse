@@ -803,6 +803,23 @@ extension AIChatViewModel {
             toolOutput = memResult.output
             toolSuccess = memResult.success
 
+        // nanoMuse: Hands, the on-device screen operator through the runner.
+        case "hands_look":
+            let result = await NanoMuseHands.look()
+            toolOutput = result
+            if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
+                messages[msgIdx].blocks[blockIdx].content = result
+            }
+            toolSuccess = !result.hasPrefix("Hands look failed")
+
+        case "hands_do":
+            let result = await NanoMuseHands.doAction(argsJson)
+            toolOutput = result
+            if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
+                messages[msgIdx].blocks[blockIdx].content = result
+            }
+            toolSuccess = !result.hasPrefix("Hands action failed")
+
         // nanoMuse: context mode's three calls, over the output that was kept out.
         case "ctx_search":
             toolOutput = NanoMuseContextMode.runSearch(argsJson)

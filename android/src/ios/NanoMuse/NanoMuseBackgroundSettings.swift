@@ -127,9 +127,13 @@ struct NanoMuseHandsView: View {
                 paragraph(AppLocalized("Hands are the agent's way of operating a device itself: tapping through apps, filling forms, reading what is on screen. On Android and on your computers the agent can take the controls when you let it."))
             }
             NanoMuseCard {
-                NanoMuseRowLabel(title: AppLocalized("On this iPhone"), value: AppLocalized("Not on iPhone"), chevron: false)
+                // nanoMuse: Hands on iPhone now goes through a WebDriverAgent runner, the
+                // transport poki uses. The page holds the runner address and a connection check.
+                NanoMuseLinkRow(title: AppLocalized("On this iPhone"), value: AppLocalized("Runner")) {
+                    NanoMuseHandsSettingsView()
+                }
                 NanoMuseRowDivider()
-                paragraph(AppLocalized("iOS does not let one app operate another, so there is no switch here: the agent can only act inside nanoMuse. It can open pages in the in-app browser, keep its files and run its routines; other apps on this phone are out of its reach by design."))
+                paragraph(AppLocalized("Hands reads the foreground app's accessibility tree through a runner on this phone and sends taps, typing and swipes back. Developer Mode and Automation Mode must be on, and the runner needs a loopback tunnel. The agent can act inside nanoMuse without it."))
                 NanoMuseRowDivider()
                 paragraph(AppLocalized("Your other devices can hand this iPhone a task while nanoMuse is open here: start a message there with @ and this iPhone's name."))
             }

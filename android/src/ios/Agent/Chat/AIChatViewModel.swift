@@ -1847,6 +1847,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
             // sends the prompt it always did; an edit changes the static prefix and the cache
             // key with it, which is what the user asked for.
             + NanoMuseBreakShell.section()
+            // nanoMuse: Hands, the phone's own screen operator. Only named when the runner is set.
+            + (UserDefaults.standard.string(forKey: NanoMuseHands.endpointKey) != nil
+                ? "\n\nHands (iPhone): hands_look reads the foreground app's accessibility tree as a numbered list; hands_do taps a number or [x, y], types, presses a key, swipes, launches an app or presses a device button. Look after each action to see what changed. It needs the WebDriverAgent runner configured in Settings, Hands.\n\n"
+                : "")
             + "You should proactively use shell commands to accomplish the user's tasks — installing packages (apk add), "
             + "writing and running scripts, managing files, networking, and any other operations a Linux terminal can perform.\n\n"
             + "Available tools:\n"

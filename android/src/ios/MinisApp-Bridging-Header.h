@@ -71,3 +71,5 @@
 
 // rclone static library (deps/frameworks/Rclone.xcframework) — see RcloneBridge.swift
 #import "librclone.h"
+// nanoMuse: Hands in-process automation (poki PKInProcess).
+#import "HandsNative/InProcess.h"

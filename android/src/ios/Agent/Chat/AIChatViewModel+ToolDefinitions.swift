@@ -213,7 +213,8 @@ extension AIChatViewModel {
         }
         // nanoMuse: Hands. The runner is optional, so the tools are registered only when an
         // address has been configured; an unset phone never sees a tool that cannot work.
-        if UserDefaults.standard.string(forKey: NanoMuseHands.endpointKey) != nil {
+        if NanoMuseHands.path == "in-process"
+            || UserDefaults.standard.string(forKey: NanoMuseHands.endpointKey) != nil {
             tools.append(AgentToolDefinition(
                 name: "hands_look",
                 description: "Read the foreground app's screen: a numbered list of its accessibility elements with labels, values and positions. Use the number with hands_do(tap: n). Needs a WebDriverAgent runner on this phone.",

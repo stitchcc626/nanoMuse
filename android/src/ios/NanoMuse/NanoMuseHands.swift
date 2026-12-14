@@ -16,6 +16,18 @@ enum NanoMuseHands {
     /// Runner base URL, without a trailing slash. Overridable in Settings.
     static let endpointKey = "nanomuse.hands.endpoint"
     static let defaultEndpoint = "http://127.0.0.1:8100"
+    /// Which automation path carries hands actions: "runner" or "in-process" (poki's default).
+    static let pathKey = "nanomuse.hands.path"
+    static let defaultPath = "runner"
+
+    static var path: String {
+        let saved = UserDefaults.standard.string(forKey: pathKey)?.lowercased()
+        return saved == "in-process" ? "in-process" : "runner"
+    }
+
+    static func setPath(_ value: String) {
+        UserDefaults.standard.set(value, forKey: pathKey)
+    }
 
     static var endpoint: String {
         let saved = UserDefaults.standard.string(forKey: endpointKey)?
@@ -194,6 +206,93 @@ extension NanoMuseHands {
 
     // MARK: - Agent tools
 
+    /// One entry for both paths, so the tools and the prompt do not need to know which one
+    /// the owner set up. The in-process path blocks, so hop off the main actor.
+    static func lookAny() async -> String {
+        if path == "in-process" {
+            return await Task.detached(priority: .userInitiated) {
+                NanoMuseInProcessHands.look()
+            }.value
+        }
+        return await look()
+    }
+
+    static func doAny(_ arguments: String) async -> String {
+        if path == "in-process" {
+            return await doInProcess(arguments)
+        }
+        return await doAction(arguments)
+    }
+
+    private static func doInProcess(_ arguments: String) async -> String {
+        guard let data = arguments.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return "Hands: arguments must be a JSON object."
+        }
+        let tree = await Task.detached(priority: .userInitiated) {
+            NanoMuseInProcessHands.look()
+        }.value
+        let elements = parseLines(tree)
+        var actions: [String] = []
+        if let tap = object["tap"] {
+            var x = 0.0, y = 0.0
+            if let number = tap as? Int, number >= 1, number <= elements.count {
+                x = elements[number - 1].x
+                y = elements[number - 1].y
+            } else if let array = tap as? [Any], array.count >= 2,
+                      let a = array[0] as? Double ?? (array[0] as? Int).map(Double.init),
+                      let b = array[1] as? Double ?? (array[1] as? Int).map(Double.init) {
+                x = a; y = b
+            } else {
+                return "Hands: tap needs a number from hands_look or [x, y]."
+            }
+            actions.append(await Task.detached(priority: .userInitiated) {
+                NanoMuseInProcessHands.tap(x, y)
+            }.value)
+        }
+        if let text = object["type"] as? String {
+            let value = text
+            actions.append(await Task.detached(priority: .userInitiated) {
+                NanoMuseInProcessHands.type(value)
+            }.value)
+        }
+        if let key = object["key"] as? String {
+            let value = keyText(key)
+            actions.append(await Task.detached(priority: .userInitiated) {
+                NanoMuseInProcessHands.type(value)
+            }.value)
+        }
+        if let launch = object["launch"] as? String {
+            let value = launch
+            actions.append(await Task.detached(priority: .userInitiated) {
+                NanoMuseInProcessHands.launch(value)
+            }.value)
+        }
+        if let button = object["button"] as? String {
+            let value = button
+            actions.append(await Task.detached(priority: .userInitiated) {
+                NanoMuseInProcessHands.press(value)
+            }.value)
+        }
+        guard !actions.isEmpty else {
+            return "Hands: no action given. Use tap, type, key, launch, button or wait."
+        }
+        return "Hands did: " + actions.joined(separator: "; ") + ". Call hands_look to see the result."
+    }
+
+    /// Read the [x,y] pair that look appends to each numbered line, for numbered taps.
+    private static func parseLines(_ text: String) -> [(x: Double, y: Double)] {
+        var result: [(x: Double, y: Double)] = []
+        for line in text.split(separator: "\n") {
+            guard line.contains("]"), let open = line.lastIndex(of: "["),
+                  let close = line.lastIndex(of: "]"), open < close else { continue }
+            let parts = String(line[line.index(after: open)..<close]).split(separator: ",")
+            guard parts.count >= 2, let x = Double(parts[0]), let y = Double(parts[1]) else { continue }
+            result.append((x, y))
+        }
+        return result
+    }
+
     static func look() async -> String {
         do {
             try await ensureSession()
@@ -369,47 +468,117 @@ extension NanoMuseHands {
 
 // MARK: - Settings page
 
-/// Settings, Hands: the runner address, a connectivity check, and what an owner has to switch on.
+/// Settings, Hands: pick the automation path, read what each one needs, check it, and go.
 @MainActor
 struct NanoMuseHandsSettingsView: View {
+    @AppStorage(NanoMuseHands.pathKey) private var path = NanoMuseHands.defaultPath
     @AppStorage(NanoMuseHands.endpointKey) private var endpoint = NanoMuseHands.defaultEndpoint
     @State private var summary = "Not checked yet."
     @State private var checking = false
+
+    private var isInProcess: Bool { path == "in-process" }
 
     var body: some View {
         NanoMusePage(title: AppLocalized("Hands")) {
             VStack(alignment: .leading, spacing: 0) {
                 NanoMuseCard {
-                    NanoMuseRowLabel(title: AppLocalized("Runner address"), value: endpoint, chevron: false)
+                    Picker(AppLocalized("Automation path"), selection: $path) {
+                        Text(AppLocalized("Runner on this phone")).tag("runner")
+                        Text(AppLocalized("In this app")).tag("in-process")
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
                     NanoMuseRowDivider()
                     NanoMuseActionRow(title: checking ? AppLocalized("Checking") : AppLocalized("Check the connection"), chevron: false) {
                         guard !checking else { return }
                         checking = true
-                        let saved = endpoint
+                        let chosen = path
+                        let address = endpoint
                         Task { @MainActor in
-                            NanoMuseHands.setEndpoint(saved)
-                            summary = await NanoMuseHands.probe()
+                            NanoMuseHands.setPath(chosen)
+                            NanoMuseHands.setEndpoint(address)
+                            summary = chosen == "in-process"
+                                ? await inProcessCheck()
+                                : await NanoMuseHands.probe()
                             checking = false
                         }
                     }
                 }
-                NanoMuseCaption(text: AppLocalized("Enter the address of WebDriverAgent on this phone, usually http://127.0.0.1:8100 with a loopback tunnel. Developer Mode and Automation Mode must be on, and the runner must be trusted."))
+                NanoMuseCaption(text: AppLocalized("The runner path needs a WebDriverAgent runner and a tunnel. The in-app path runs the automation inside nanoMuse and needs the developer disk image and Automation Mode. Both use the same hands_look and hands_do tools."))
             }
+
+            if isInProcess {
+                NanoMuseCard {
+                    step("1", AppLocalized("Connect this iPhone to a Mac or Windows PC, unlock it, and trust the computer."))
+                    NanoMuseRowDivider()
+                    step("2", AppLocalized("Turn on Developer Mode in Settings, Privacy & Security, then restart the phone when iOS asks."))
+                    NanoMuseRowDivider()
+                    step("3", AppLocalized("Prepare the developer disk image with Poki Setup on the computer. nanoMuse checks whether it is mounted here."))
+                    NanoMuseRowDivider()
+                    step("4", AppLocalized("Tap Check the connection. iOS will ask for the passcode once to allow Automation Mode; enter it yourself, not into the chat."))
+                    NanoMuseRowDivider()
+                    step("5", AppLocalized("When it says Ready, ask the agent to look at the screen. It stops when you lock the phone or end the session below."))
+                }
+                NanoMuseCard {
+                    NanoMuseActionRow(title: AppLocalized("End the automation session"), chevron: false) {
+                        awaitStop()
+                        summary = AppLocalized("Session ended.")
+                    }
+                }
+            } else {
+                NanoMuseCard {
+                    step("1", AppLocalized("Install a WebDriverAgent runner on this phone with Poki Setup, and trust its certificate in Settings, General, VPN & Device Management."))
+                    NanoMuseRowDivider()
+                    step("2", AppLocalized("Turn on Developer Mode in Settings, Privacy & Security, then allow Automation Mode when iOS asks."))
+                    NanoMuseRowDivider()
+                    step("3", AppLocalized("Set up a loopback tunnel so 127.0.0.1:8100 reaches the runner, as the poki guide describes."))
+                    NanoMuseRowDivider()
+                    step("4", AppLocalized("Enter the runner address below and tap Check the connection."))
+                }
+                NanoMuseCard {
+                    TextField(AppLocalized("Runner address"), text: $endpoint)
+                        .textFieldStyle(.roundedBorder)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.system(size: 13, design: .monospaced))
+                        .padding(16)
+                }
+            }
+
             NanoMuseCard {
-                TextField(AppLocalized("Runner address"), text: $endpoint)
-                    .textFieldStyle(.roundedBorder)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .font(.system(size: 13, design: .monospaced))
-                    .padding(16)
                 Text(summary)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
+                    .padding(16)
             }
-            NanoMuseCaption(text: AppLocalized("Then tell the agent to look at the screen and tap or type. Each action goes to the runner on this phone; nothing is sent to nanoMuse Cloud."))
+            NanoMuseCaption(text: AppLocalized("Each action goes to the runner or the on-device automation session; nothing is sent to nanoMuse Cloud."))
         }
+    }
+
+    private func step(_ number: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(number)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+            Text(text)
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    private func inProcessCheck() async -> String {
+        let status = await Task.detached(priority: .userInitiated) {
+            NanoMuseInProcessHands.status()
+        }.value
+        return status.text
+    }
+
+    private func awaitStop() {
+        Task.detached(priority: .userInitiated) { NanoMuseInProcessHands.close() }
     }
 }

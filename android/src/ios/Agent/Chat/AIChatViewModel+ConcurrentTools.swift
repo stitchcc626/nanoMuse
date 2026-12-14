@@ -805,7 +805,7 @@ extension AIChatViewModel {
 
         // nanoMuse: Hands, the on-device screen operator through the runner.
         case "hands_look":
-            let result = await NanoMuseHands.look()
+            let result = await NanoMuseHands.lookAny()
             toolOutput = result
             if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
                 messages[msgIdx].blocks[blockIdx].content = result
@@ -813,7 +813,7 @@ extension AIChatViewModel {
             toolSuccess = !result.hasPrefix("Hands look failed")
 
         case "hands_do":
-            let result = await NanoMuseHands.doAction(argsJson)
+            let result = await NanoMuseHands.doAny(argsJson)
             toolOutput = result
             if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
                 messages[msgIdx].blocks[blockIdx].content = result

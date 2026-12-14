@@ -105,7 +105,7 @@ jobs:
           git init -q "$dir"
           git -C "$dir" fetch -q --depth 1 https://github.com/jkcoxson/idevice.git 89702099f4d7552f704f93b4526756abda319ceb
           git -C "$dir" checkout -q --detach FETCH_HEAD
-          for patch in android/src/ios/HandsNative/launcher/patches/*.patch; do
+          for patch in "$PWD"/android/src/ios/HandsNative/launcher/patches/*.patch; do
             git -C "$dir" apply "$patch"
           done
           echo "idevice ready"

@@ -177,6 +177,20 @@ enum NanoMuseHandsLoopback {
         return ProbeResult(ok: false, ms: Int(Date().timeIntervalSince(started) * 1000))
     }
 
+    /// Whether a Wi-Fi interface carries an IPv4 address. iOS does not offer the phone's developer
+    /// services on 10.7.0.1 over cellular, even when a VPN reports Connected: poki checks the same
+    /// and tells the owner the step needs Wi-Fi.
+    static func wifiUp() -> Bool {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0, let first = list else { return false }
+        defer { freeifaddrs(list) }
+        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            guard let address = entry.pointee.ifa_addr, address.pointee.sa_family == UInt8(AF_INET) else { continue }
+            if String(cString: entry.pointee.ifa_name) == "en0" { return true }
+        }
+        return false
+    }
+
     /// iOS moves its remote pairing service off 49152 when it starts it again; its new port is named
     /// only in the service's Bonjour record (_remotepairing._tcp).
     static func findMovedPort(besides current: UInt16) async -> UInt16? {

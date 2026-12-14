@@ -26,7 +26,7 @@ final class NanoMuseHandsSetupModel: ObservableObject {
     static let shared = NanoMuseHandsSetupModel()
 
     enum LoopbackState: Equatable {
-        case unknown, checking, working(Int), noAnswer
+        case unknown, checking, working(Int), noAnswer, needsWiFi
     }
     enum PairingState: Equatable {
         case idle, advertising, pin(String), paired, failed(String)
@@ -106,24 +106,34 @@ final class NanoMuseHandsSetupModel: ObservableObject {
     func checkLoopback() {
         loopback = .checking
         Task {
+            let wifi = NanoMuseHandsLoopback.wifiUp()
             var result = await NanoMuseHandsLoopback.check()
             if result.ok {
                 poki_set_remote_pairing_port(49152)
-            } else if let moved = await NanoMuseHandsLoopback.findMovedPort(besides: 49152) {
+            } else if wifi, let moved = await NanoMuseHandsLoopback.findMovedPort(besides: 49152) {
                 poki_set_remote_pairing_port(moved)
                 result = NanoMuseHandsLoopback.ProbeResult(ok: true, ms: result.ms)
             }
-            loopback = result.ok ? .working(result.ms) : .noAnswer
+            if !result.ok && !wifi {
+                loopback = .needsWiFi
+            } else {
+                loopback = result.ok ? .working(result.ms) : .noAnswer
+            }
         }
     }
 
     func reconnect() async -> Bool {
+        let wifi = NanoMuseHandsLoopback.wifiUp()
         var result = await NanoMuseHandsLoopback.check()
-        if !result.ok, let moved = await NanoMuseHandsLoopback.findMovedPort(besides: 49152) {
+        if !result.ok, wifi, let moved = await NanoMuseHandsLoopback.findMovedPort(besides: 49152) {
             poki_set_remote_pairing_port(moved)
             result = NanoMuseHandsLoopback.ProbeResult(ok: true, ms: result.ms)
         }
-        loopback = result.ok ? .working(result.ms) : .noAnswer
+        if !result.ok && !wifi {
+            loopback = .needsWiFi
+        } else {
+            loopback = result.ok ? .working(result.ms) : .noAnswer
+        }
         noteShortcut(worked: result.ok)
         return result.ok
     }

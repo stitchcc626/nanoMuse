@@ -250,6 +250,7 @@ struct NanoMuseHandsSettingsView: View {
             }
         }
         NanoMuseCaption(text: AppLocalized("Install LocalDevVPN (free) or use a proxy app that reflects 10.7.0.1 to this iPhone. Open it and tap Connect, then check the connection: it turns green when the phone's developer services answer at 10.7.0.1."))
+        NanoMuseCaption(text: AppLocalized("The local connection needs Wi-Fi: iOS does not offer the phone's developer services on 10.7.0.1 over cellular, even when the VPN shows Connected. Connect to Wi-Fi, allow nanoMuse under Settings > Privacy & Security > Local Network, then check again."))
 
         NanoMuseCard {
             NanoMuseActionRow(title: AppLocalized("Get the Loopback shortcut"), chevron: true) {
@@ -338,6 +339,7 @@ struct NanoMuseHandsSettingsView: View {
         case .checking: return AppLocalized("Checking")
         case .working(let ms): return AppLocalized("Connected") + " (" + String(ms) + " ms)"
         case .noAnswer: return AppLocalized("No answer")
+        case .needsWiFi: return AppLocalized("Needs Wi-Fi")
         }
     }
 

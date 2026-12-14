@@ -174006,6 +174006,52 @@
           }
         }
       }
+    },
+    "Needs Wi-Fi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs Wi-Fi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要 Wi-Fi"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要 Wi-Fi"
+          }
+        }
+      }
+    },
+    "The local connection needs Wi-Fi: iOS does not offer the phone's developer services on 10.7.0.1 over cellular, even when the VPN shows Connected. Connect to Wi-Fi, allow nanoMuse under Settings > Privacy & Security > Local Network, then check again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The local connection needs Wi-Fi: iOS does not offer the phone's developer services on 10.7.0.1 over cellular, even when the VPN shows Connected. Connect to Wi-Fi, allow nanoMuse under Settings > Privacy & Security > Local Network, then check again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地连接需要 Wi-Fi：在蜂窝网络下，即使 VPN 显示已连接，iOS 也不会在 10.7.0.1 上提供手机的开发者服务。请连上 Wi-Fi，并在 设置 › 隐私与安全性 › 本地网络 中允许 nanoMuse，再重新检查。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機連線需要 Wi-Fi：在行動網路下，即使 VPN 顯示已連線，iOS 也不會在 10.7.0.1 上提供手機的開發者服務。請連上 Wi-Fi，並在 設定 › 隱私權與安全性 › 本地網路 中允許 nanoMuse，再重新檢查。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

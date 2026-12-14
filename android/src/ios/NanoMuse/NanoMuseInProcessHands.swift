@@ -129,20 +129,20 @@ enum NanoMuseInProcessHands {
     // MARK: - Act
 
     static func tap(_ x: Double, _ y: Double) -> String {
-        let point = PKTouchPoint(at: CGPoint(x: x, y: y), offset: 0)
+        let point = PKTouchPoint.at(CGPoint(x: x, y: y), offset: 0)
         let outcome = inProcessQueue.sync {
             PKInProcess.shared().touch([[point]], timeout: 10)
         }
-        return outcome?.delivery == PKDeliverySent
+        return outcome.delivery == .sent
             ? "tapped [" + String(Int(x)) + "," + String(Int(y)) + "]"
-            : "tap may not have reached the app: " + (outcome?.code ?? "no reply")
+            : "tap may not have reached the app: " + (outcome.code ?? "no reply")
     }
 
     static func type(_ text: String) -> String {
         let outcome = inProcessQueue.sync { PKInProcess.shared().type(text, timeout: 10) }
-        return outcome?.delivery == PKDeliverySent
+        return outcome.delivery == .sent
             ? "typed " + String(text.count) + " character(s)"
-            : "typing may not have reached the app: " + (outcome?.code ?? "no reply")
+            : "typing may not have reached the app: " + (outcome.code ?? "no reply")
     }
 
     static func press(_ name: String) -> String {

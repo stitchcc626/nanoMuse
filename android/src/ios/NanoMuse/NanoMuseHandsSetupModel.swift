@@ -295,7 +295,10 @@ final class NanoMuseHandsSetupModel: ObservableObject {
 
     func stopAutomation() {
         NanoMuseHandsBackgroundKeeper.shared.stop()
-        Task { await NanoMuseHandsWorker.run { NanoMuseInProcessHands.close() } }
+        Task {
+            await NanoMuseHandsAutoSession.shared.reset()
+            await NanoMuseHandsWorker.run { NanoMuseInProcessHands.close() }
+        }
         session = .idle
     }
 

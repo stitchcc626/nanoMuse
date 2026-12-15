@@ -4783,6 +4783,11 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // by attempt. A "round" = one runAgentLoop invocation, which is
         // triggered by a new user message send or a retry.
         let _diagRound = Self.bumpDiagRound()
+        // After the turn is done, bring nanoMuse back to the front and end the iPhone automation
+        // session the Hands tools opened (a no-op when they were not used).
+        defer {
+            Task { await NanoMuseHandsAutoSession.shared.finishIfActive() }
+        }
         AppLogger(category: "RoundMarker").warning("══════════════ ROUND BEGIN \(_diagRound) ══════════════ vm=\(self.vmInstanceId) session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) resuming=\(existingMsgIdx != nil)")
         defer { AppLogger(category: "RoundMarker").warning("══════════════ ROUND END \(_diagRound) ════════════════ vm=\(self.vmInstanceId) session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) estimated ~\(self.estimateContextTokens()) tokens") }
         logger.info("🔄SESSION [vm=\(self.vmInstanceId)] runAgentLoop START session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) resuming=\(existingMsgIdx != nil)")

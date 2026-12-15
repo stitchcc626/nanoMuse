@@ -48,4 +48,31 @@ actor NanoMuseHandsAutoSession {
         }
         return nil
     }
+
+    /// Ends the automation when the agent has finished its turn: brings nanoMuse back to the
+    /// front, waits a moment, closes the PKInProcess session and resets so the next hands call
+    /// prepares everything again. Does nothing when automation was not used.
+    func finishIfActive() async {
+        guard ready else { return }
+        ready = false
+        let own = Bundle.main.bundleIdentifier ?? "io.github.nanomuse.app"
+        let back = await NanoMuseHandsWorker.run { NanoMuseInProcessHands.activate(own) }
+        if back.hasPrefix("Hands action failed") {
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            _ = await NanoMuseHandsWorker.run { NanoMuseInProcessHands.activate(own) }
+        }
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        _ = await NanoMuseHandsWorker.run { NanoMuseInProcessHands.close() }
+        await MainActor.run {
+            let setup = NanoMuseHandsSetupModel.shared
+            setup.session = .idle
+            NanoMuseHandsBackgroundKeeper.shared.stop()
+        }
+        AppLogger(category: "Hands").info("Automation finished: returned to nanoMuse (" + back + ") and closed the session.")
+    }
+
+    /// Forgets the open-session flag when the owner stops automation in Settings.
+    func reset() {
+        ready = false
+    }
 }

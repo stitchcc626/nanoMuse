@@ -199,4 +199,13 @@ enum NanoMuseInProcessHands {
         }
         return error == nil ? "launched " + bundle : "Hands action failed: launch failed: " + (error ?? "unknown")
     }
+
+    /// Brings a running app forward by its bundle id: used to return to nanoMuse after a task.
+    static func activate(_ bundle: String) -> String {
+        let error = inProcessQueue.sync { () -> String? in
+            _ = PKInProcess.shared().prepare()
+            return PKInProcess.shared().app(bundle, action: "activate")
+        }
+        return error == nil ? "activated " + bundle : "Hands action failed: activate failed: " + (error ?? "unknown")
+    }
 }

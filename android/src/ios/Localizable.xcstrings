@@ -174190,6 +174190,52 @@
           }
         }
       }
+    },
+    "Ask before switching environments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask before switching environments"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换执行环境前询问"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切換執行環境前詢問"
+          }
+        }
+      }
+    },
+    "When on, the agent asks you to confirm each time it switches between the Linux sandbox and the iPhone (including the first choice in a task). When off, it switches by itself, as often as the task needs.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, the agent asks you to confirm each time it switches between the Linux sandbox and the iPhone (including the first choice in a task). When off, it switches by itself, as often as the task needs."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后，AI 每次在 Linux 沙盒与 iPhone 之间切换（包括一次任务中的第一次选择）都会先请你确认。关闭后由 AI 自行决定，按任务需要随时切换。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟後，AI 每次在 Linux 沙盒與 iPhone 之間切換（包括一次任務中的第一次選擇）都會先請你確認。關閉後由 AI 自行決定，按任務需要隨時切換。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

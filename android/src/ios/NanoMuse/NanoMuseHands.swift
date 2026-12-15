@@ -74,6 +74,9 @@ extension NanoMuseHands {
     /// is on the iPhone's screen, not only nanoMuse. Every PKInProcess call blocks, so it hops off
     /// the main actor to a worker queue.
     static func lookAny() async -> String {
+        if let why = await NanoMuseEnvironmentSwitch.shared.allow(.iphone) {
+            return "Hands look failed: " + why
+        }
         if let why = await NanoMuseHandsAutoSession.shared.ensureReady() {
             return "Hands look failed: " + why
         }
@@ -83,6 +86,9 @@ extension NanoMuseHands {
     }
 
     static func doAny(_ arguments: String) async -> String {
+        if let why = await NanoMuseEnvironmentSwitch.shared.allow(.iphone) {
+            return "Hands action failed: " + why
+        }
         guard let data = arguments.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return "Hands action failed: arguments must be a JSON object."
@@ -205,6 +211,7 @@ struct NanoMuseHandsSettingsView: View {
     @State private var summary = "Not checked yet."
     @State private var checking = false
     @State private var importingPairing = false
+    @AppStorage("nanomuse.agent.switchApproval") private var switchApproval = false
 
     var body: some View {
         NanoMusePage(title: AppLocalized("Hands")) {
@@ -320,6 +327,11 @@ struct NanoMuseHandsSettingsView: View {
             NanoMuseActionRow(title: AppLocalized("Location access"), value: locationText, chevron: false) { setup.requestLocation() }
         }
         NanoMuseCaption(text: AppLocalized("Set Location to Always so nanoMuse keeps running while you use other apps. nanoMuse does not record or send your location."))
+
+        NanoMuseCard {
+            NanoMuseToggleRow(title: AppLocalized("Ask before switching environments"), isOn: $switchApproval)
+        }
+        NanoMuseCaption(text: AppLocalized("When on, the agent asks you to confirm each time it switches between the Linux sandbox and the iPhone (including the first choice in a task). When off, it switches by itself, as often as the task needs."))
 
         NanoMuseCard {
             NanoMuseActionRow(title: AppLocalized("Start automation"), value: sessionButtonText, chevron: false) { setup.startAutomation() }

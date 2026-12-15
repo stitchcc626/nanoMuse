@@ -4786,8 +4786,12 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
         // After the turn is done, bring nanoMuse back to the front and end the iPhone automation
         // session the Hands tools opened (a no-op when they were not used).
         defer {
-            Task { await NanoMuseHandsAutoSession.shared.finishIfActive() }
+            Task {
+                await NanoMuseHandsAutoSession.shared.finishIfActive()
+                await NanoMuseEnvironmentSwitch.shared.reset()
+            }
         }
+        await NanoMuseEnvironmentSwitch.shared.reset()
         AppLogger(category: "RoundMarker").warning("══════════════ ROUND BEGIN \(_diagRound) ══════════════ vm=\(self.vmInstanceId) session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) resuming=\(existingMsgIdx != nil)")
         defer { AppLogger(category: "RoundMarker").warning("══════════════ ROUND END \(_diagRound) ════════════════ vm=\(self.vmInstanceId) session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) estimated ~\(self.estimateContextTokens()) tokens") }
         logger.info("🔄SESSION [vm=\(self.vmInstanceId)] runAgentLoop START session=\(self.sessionId ?? "nil") history=\(self.agentHistory.count) resuming=\(existingMsgIdx != nil)")

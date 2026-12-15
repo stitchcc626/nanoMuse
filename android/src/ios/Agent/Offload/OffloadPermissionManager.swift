@@ -305,6 +305,34 @@ final class OffloadPermissionManager: ObservableObject {
         }
     }
 
+    // MARK: - Environment switch approval
+
+    /// Asks the owner whether the agent may switch execution environment (Linux sandbox to
+    /// iPhone or back) while "Ask before switching environments" is on in Settings, Hands.
+    /// Uses the same confirmation sheet as the other permission requests.
+    func requestEnvironmentSwitch(from: String, to: String) async -> Bool {
+        let allowed = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            let request = PermissionRequest(
+                id: UUID().uuidString,
+                commandName: "switch to " + to,
+                displayLabel: "Execution environment",
+                description: "The agent wants to switch from " + from + " to " + to + ".",
+                fullCommand: "",
+                continuation: continuation
+            )
+            self.pendingRequest = request
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 120_000_000_000)
+                if self.pendingRequest?.id == request.id {
+                    self.pendingRequest = nil
+                    continuation.resume(returning: false)
+                }
+            }
+        }
+        logger.info("Environment switch to \(to): \(allowed ? "allowed" : "declined or timed out")")
+        return allowed
+    }
+
     // MARK: - UI Response
 
     func respond(to requestId: String, allowed: Bool, reason: String? = nil) { // nanoMuse: optional reason from the person's card

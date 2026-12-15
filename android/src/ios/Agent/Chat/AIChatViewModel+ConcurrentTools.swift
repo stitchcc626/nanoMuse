@@ -278,6 +278,20 @@ extension AIChatViewModel {
         }()
 
         do {
+        // nanoMuse: in Auto the agent moves between the Linux sandbox and the iPhone as the
+        // task needs. When "Ask before switching environments" is on, each move (including the
+        // first choice in a turn) waits for the owner's confirmation.
+        var environmentRefusal: String? = nil
+        if ["shell_execute", "file_read", "file_write", "file_edit"].contains(tu.name) {
+            environmentRefusal = await NanoMuseEnvironmentSwitch.shared.allow(.sandbox)
+        }
+        if let why = environmentRefusal {
+            toolOutput = "Error: " + why
+            toolSuccess = false
+            if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
+                messages[msgIdx].blocks[blockIdx].content = toolOutput
+            }
+        } else {
         switch tu.name {
         case "shell_execute":
             let (command, timeout, delay) = parseToolInput(from: argsJson)
@@ -845,6 +859,7 @@ extension AIChatViewModel {
         default:
             toolOutput = "Error: Unknown tool '\(tu.name)'"
             toolSuccess = false
+        }
         }
         } catch is CancellationError {
             let cancelContent = "<system-reminder>The user cancelled this operation. The returned result may be incomplete.</system-reminder>"

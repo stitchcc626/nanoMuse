@@ -1,0 +1,51 @@
+name: ddi-inspect
+on:
+  workflow_dispatch:
+jobs:
+  inspect:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Fetch the cryptex DDI and unpack its APFS image
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ddi"
+          base="https://raw.githubusercontent.com/doronz88/DeveloperDiskImage/main/PersonalizedImages/Xcode_iOS_DDI_Cryptex"
+          for f in Image.dmg BuildManifest.plist Image.dmg.cryptex_info Image.dmg.root_hash Image.dmg.trustcache; do
+            curl -fsSL "$base/$f" -o "$RUNNER_TEMP/ddi/$f"
+          done
+          python3 - "$RUNNER_TEMP/ddi" <<'PY'
+          import zlib, os, sys
+          d = sys.argv[1]
+          data = open(os.path.join(d, 'Image.dmg'), 'rb').read()
+          out = []
+          while data:
+              o = zlib.decompressobj()
+              out.append(o.decompress(data))
+              if not o.eof:
+                  break
+              data = o.unused_data
+              if len(data) < 4:
+                  break
+          img = b''.join(out)
+          open(os.path.join(d, 'Image.raw'), 'wb').write(img)
+          print('raw bytes', len(img), img[:64])
+          PY
+          ls -la "$RUNNER_TEMP/ddi"
+      - name: Attach the image and list the developer files
+        run: |
+          set -uo pipefail
+          raw="$RUNNER_TEMP/ddi/Image.raw"
+          echo '--- hdiutil imageinfo ---'
+          hdiutil imageinfo "$raw" 2>&1 | head -40 || true
+          echo '--- attach raw ---'
+          hdiutil attach -nobrowse -readonly -noverify "$raw" 2>&1 || true
+          echo '--- volumes ---'
+          ls -la /Volumes || true
+          echo '--- find files ---'
+          find /Volumes -name 'lib_TestingInterop.dylib' 2>/dev/null || true
+          find /Volumes \( -name 'XCTestCore' -o -name 'XCUIAutomation' -o -name 'XCTestSupport' \) 2>/dev/null | head -20 || true
+          echo '--- otool ---'
+          for f in $(find /Volumes \( -name 'XCTestCore' -o -name 'XCUIAutomation' -o -name 'lib_TestingInterop.dylib' \) 2>/dev/null | head -6); do
+            echo "== $f"; file "$f"; otool -L "$f" 2>&1 | head -20; echo '-- rpaths'; otool -l "$f" 2>/dev/null | grep -A2 LC_RPATH | head -20; echo '-- id'; otool -D "$f" 2>&1 | head -5;
+          done

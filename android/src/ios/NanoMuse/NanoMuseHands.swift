@@ -74,7 +74,10 @@ extension NanoMuseHands {
     /// is on the iPhone's screen, not only nanoMuse. Every PKInProcess call blocks, so it hops off
     /// the main actor to a worker queue.
     static func lookAny() async -> String {
-        await NanoMuseHandsWorker.run {
+        if let why = await NanoMuseHandsAutoSession.shared.ensureReady() {
+            return "Hands look failed: " + why
+        }
+        return await NanoMuseHandsWorker.run {
             NanoMuseInProcessHands.look()
         }
     }
@@ -83,6 +86,11 @@ extension NanoMuseHands {
         guard let data = arguments.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return "Hands action failed: arguments must be a JSON object."
+        }
+        // The AI enables the automation by using it: the first hands call prepares the disk image
+        // and opens the session when nothing is set up yet.
+        if let why = await NanoMuseHandsAutoSession.shared.ensureReady() {
+            return "Hands action failed: " + why
         }
         var actions: [String] = []
         if let tap = object["tap"] {

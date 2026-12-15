@@ -211,33 +211,37 @@ extension AIChatViewModel {
         if NanoMuseContextMode.isEnabled {
             tools.append(contentsOf: NanoMuseContextMode.toolDefinitions())
         }
-        // nanoMuse: Hands operates the whole phone, whichever app is on screen, like poki. The
-        // tools are always offered; the owner sets up automation in Settings, Hands.
-        tools.append(AgentToolDefinition(
-            name: "hands_look",
-            description: "Read the screen of the whole iPhone, whichever app is in front (not only nanoMuse): a numbered list of the foreground app's accessibility elements with labels, values and positions. Use the number with hands_do(tap: n).",
-            parameters: [
-                "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this call does, shown to the user. Use the same language as the user."),
-            ],
-            required: ["tool_title"],
-            propertyOrdering: ["tool_title"]
-        ))
-        tools.append(AgentToolDefinition(
-            name: "hands_do",
-            description: "Act on the iPhone's foreground app, in any app on screen: tap by hands_look number or [x, y], type text, press a key, swipe a direction, launch a bundle id, press a device button or wait. Look again after acting to see the result.",
-            parameters: [
-                "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this call does, shown to the user. Use the same language as the user."),
-                "tap": AgentToolParam(type: .string, description: "Element number from hands_look, or an [x, y] point."),
-                "type": AgentToolParam(type: .string, description: "Text to type into the focused field."),
-                "key": AgentToolParam(type: .string, description: "Key to press: return, delete, tab, space or escape."),
-                "swipe": AgentToolParam(type: .string, description: "Direction to swipe: up, down, left or right."),
-                "launch": AgentToolParam(type: .string, description: "Bundle id of the app to open."),
-                "button": AgentToolParam(type: .string, description: "Device button: home, lock, volume_up or volume_down."),
-                "wait": AgentToolParam(type: .integer, description: "Milliseconds to wait before the next action."),
-            ],
-            required: ["tool_title"],
-            propertyOrdering: ["tool_title", "tap", "type", "key", "swipe", "launch", "button", "wait"]
-        ))
+        // nanoMuse: Hands operates the whole phone. The sandbox target does not offer the phone
+        // tools; auto and iphone do, and the prompt states which target applies.
+        if NanoMuseAgentTarget.current != .sandbox {
+            // nanoMuse: Hands operates the whole phone, whichever app is on screen, like poki. The
+            // tools are always offered; the owner sets up automation in Settings, Hands.
+            tools.append(AgentToolDefinition(
+                name: "hands_look",
+                description: "Read the screen of the whole iPhone, whichever app is in front (not only nanoMuse): a numbered list of the foreground app's accessibility elements with labels, values and positions. Use the number with hands_do(tap: n).",
+                parameters: [
+                    "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this call does, shown to the user. Use the same language as the user."),
+                ],
+                required: ["tool_title"],
+                propertyOrdering: ["tool_title"]
+            ))
+            tools.append(AgentToolDefinition(
+                name: "hands_do",
+                description: "Act on the iPhone's foreground app, in any app on screen: tap by hands_look number or [x, y], type text, press a key, swipe a direction, launch a bundle id, press a device button or wait. Look again after acting to see the result.",
+                parameters: [
+                    "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this call does, shown to the user. Use the same language as the user."),
+                    "tap": AgentToolParam(type: .string, description: "Element number from hands_look, or an [x, y] point."),
+                    "type": AgentToolParam(type: .string, description: "Text to type into the focused field."),
+                    "key": AgentToolParam(type: .string, description: "Key to press: return, delete, tab, space or escape."),
+                    "swipe": AgentToolParam(type: .string, description: "Direction to swipe: up, down, left or right."),
+                    "launch": AgentToolParam(type: .string, description: "Bundle id of the app to open."),
+                    "button": AgentToolParam(type: .string, description: "Device button: home, lock, volume_up or volume_down."),
+                    "wait": AgentToolParam(type: .integer, description: "Milliseconds to wait before the next action."),
+                ],
+                required: ["tool_title"],
+                propertyOrdering: ["tool_title", "tap", "type", "key", "swipe", "launch", "button", "wait"]
+            ))
+        }
 
         return tools
     }

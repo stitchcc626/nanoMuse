@@ -1,0 +1,45 @@
+//
+//  NanoMuseAgentTarget.swift
+//  nanoMuse
+//
+//  Where the agent works for a chat: the Linux sandbox inside nanoMuse, the iPhone itself
+//  (Hands automation), or the AI's own choice from the request. Picked from the composer button;
+//  read by the tool list and the system prompt on every request (NanoMuseAgentTarget.current).
+//
+
+import Foundation
+
+enum NanoMuseAgentTarget: String, CaseIterable {
+    /// The AI decides from the request whether it needs the phone at all.
+    case auto
+    /// Work in the Linux sandbox (shell_execute etc.); the iPhone automation tools are not offered.
+    case sandbox
+    /// Work on the iPhone itself (hands_look / hands_do); the sandbox stays a helper.
+    case iphone
+
+    static let key = "nanomuse.agent.target"
+
+    static var current: NanoMuseAgentTarget {
+        NanoMuseAgentTarget(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .auto
+    }
+
+    var symbol: String {
+        switch self {
+        case .auto: return "sparkles"
+        case .sandbox: return "desktopcomputer"
+        case .iphone: return "iphone"
+        }
+    }
+
+    /// The section appended to the system prompt for this target.
+    var promptSection: String {
+        switch self {
+        case .auto:
+            return "\n\nExecution environments: this app has two. The Linux sandbox (shell_execute: a real Linux terminal inside nanoMuse, for files, scripts and computation) and the iPhone itself (hands_look / hands_do: read the screen, tap, type, swipe, launch apps, operating whichever app is in front). Decide from the request whether it needs the phone at all: use the iPhone tools only when the task really needs operating the phone's screen or its apps; otherwise work in the Linux sandbox. The iPhone automation session opens by itself the first time a hands tool is called, so nothing needs turning on beforehand. The owner set automation up in Settings, Hands.\n\n"
+        case .sandbox:
+            return "\n\nThe owner chose the Linux sandbox as the execution target for this chat: do the work with the Linux sandbox tools (shell_execute etc.). The iPhone automation tools are not offered in this chat.\n\n"
+        case .iphone:
+            return "\n\nThe owner chose this iPhone as the execution target for this chat: work on the phone itself with hands_look / hands_do (read the screen, tap, type, swipe, launch apps, operating whichever app is in front). The Linux sandbox stays available only as a helper (files, scripts, computation). The iPhone automation session opens by itself the first time a hands tool is called. The owner set automation up in Settings, Hands.\n\n"
+        }
+    }
+}

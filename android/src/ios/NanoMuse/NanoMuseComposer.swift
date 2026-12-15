@@ -45,6 +45,9 @@ struct NanoMuseComposerPill<Field: View>: View {
     @ViewBuilder var field: () -> Field
 
     @State private var showAttachMenu = false
+    @State private var showTargetMenu = false
+    /// Where the agent works for this chat: the Linux sandbox, the iPhone, or the AI's choice.
+    @AppStorage(NanoMuseAgentTarget.key) private var agentTarget = NanoMuseAgentTarget.auto.rawValue
     @Environment(\.colorScheme) private var scheme
 
     private let glyph: CGFloat = 40
@@ -54,6 +57,7 @@ struct NanoMuseComposerPill<Field: View>: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 2) {
             plusButton
+            agentTargetButton
             // One line as tall as a glyph, so its text sits on the plus and the mic's centre line;
             // the row stays bottom-aligned, so a longer text keeps them level with its last line.
             field()
@@ -119,6 +123,47 @@ struct NanoMuseComposerPill<Field: View>: View {
             }
         }
         Button(action: onCommands) { Label(AppLocalized("Commands"), systemImage: "terminal") }
+    }
+
+    // MARK: Execution target
+
+    /// The target button beside the plus: a sparkle when the AI decides, a desktop when the chat
+    /// works in the Linux sandbox, a phone when it works on the iPhone itself.
+    @ViewBuilder
+    private var agentTargetButton: some View {
+        let current = NanoMuseAgentTarget(rawValue: agentTarget) ?? .auto
+        let label = HStack(spacing: 3) {
+            Image(systemName: current.symbol)
+                .font(.system(size: 15, weight: .medium))
+            if current != .auto {
+                Text(current == .sandbox ? AppLocalized("Sandbox") : AppLocalized("iPhone"))
+                    .font(.system(size: 11, weight: .medium))
+            }
+        }
+        .foregroundStyle(current == .auto ? Color.secondary : Color.primary)
+        .frame(minWidth: 30, minHeight: glyph)
+        .padding(.horizontal, 2)
+        .contentShape(Rectangle())
+        .accessibilityLabel(Text(AppLocalized("Execution target")))
+        if #available(iOS 17, *) {
+            Menu {
+                Picker(AppLocalized("Execution target"), selection: $agentTarget) {
+                    Label(AppLocalized("Auto (AI decides)"), systemImage: "sparkles").tag(NanoMuseAgentTarget.auto.rawValue)
+                    Label(AppLocalized("Sandbox (Linux)"), systemImage: "desktopcomputer").tag(NanoMuseAgentTarget.sandbox.rawValue)
+                    Label(AppLocalized("My iPhone"), systemImage: "iphone").tag(NanoMuseAgentTarget.iphone.rawValue)
+                }
+            } label: {
+                label
+            }
+        } else {
+            Button { showTargetMenu = true } label: { label }
+                .buttonStyle(.plain)
+                .confirmationDialog(AppLocalized("Execution target"), isPresented: $showTargetMenu) {
+                    Button(AppLocalized("Auto (AI decides)")) { agentTarget = NanoMuseAgentTarget.auto.rawValue }
+                    Button(AppLocalized("Sandbox (Linux)")) { agentTarget = NanoMuseAgentTarget.sandbox.rawValue }
+                    Button(AppLocalized("My iPhone")) { agentTarget = NanoMuseAgentTarget.iphone.rawValue }
+                }
+        }
     }
 
     // MARK: Mic · send · stop

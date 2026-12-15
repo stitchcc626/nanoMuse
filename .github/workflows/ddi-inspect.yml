@@ -43,7 +43,7 @@ jobs:
           echo '--- hdiutil imageinfo ---'
           hdiutil imageinfo "$raw" 2>&1 | head -40 || true
           echo '--- attach raw ---'
-          hdiutil attach -nobrowse -readonly -noverify "$raw" 2>&1 || true
+          hdiutil attach -nobrowse -readonly -noverify -imagekey diskimage-class=CRawDiskImage "$raw" 2>&1 || true
           echo '--- volumes ---'
           ls -la /Volumes || true
           echo '--- find files ---'

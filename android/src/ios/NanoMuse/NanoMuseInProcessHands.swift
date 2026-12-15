@@ -60,9 +60,8 @@ enum NanoMuseInProcessHands {
 
     // MARK: - Read
 
-    /// The front app's tree in WebDriverAgent source format, flattened by NanoMuseHands the same
-    /// way as the runner path, so the model sees one list whichever path is chosen.
-    static func look() -> String {
+    /// The foreground app's elements, or nil with the reason in `error`.
+    static func readElements() -> (elements: [NanoMuseHands.Element]?, error: String?) {
         var code: NSString? = nil
         guard let xml = inProcessQueue.sync(execute: { () -> String? in
             let prepared = PKInProcess.shared().prepare()
@@ -73,9 +72,13 @@ enum NanoMuseInProcessHands {
             }
             return PKInProcess.shared().sourceXML(nil, code: &code)
         }) else {
-            return "Hands look failed: " + (code as String? ?? "the automation session could not read the screen. Check UI Automation and Automation Mode.")
+            return (nil, code as String? ?? "the automation session could not read the screen. Check UI Automation and Automation Mode.")
         }
-        let elements = parse(xml)
+        return (parse(xml), nil)
+    }
+
+    /// The screen as the model reads it: a numbered list with frames.
+    static func format(_ elements: [NanoMuseHands.Element]) -> String {
         let shown = Array(elements.prefix(NanoMuseHands.maxElements))
         var lines: [String] = []
         for (index, element) in shown.enumerated() {
@@ -85,6 +88,53 @@ enum NanoMuseInProcessHands {
             + (elements.count > shown.count ? ", showing the first " + String(shown.count) + "." : ".")
         return header + "\n" + lines.joined(separator: "\n")
             + "\nTap by number with hands_do(tap: n), or give [x, y]. Coordinates are points in the screen."
+    }
+
+    /// The front app's tree in WebDriverAgent source format, flattened by NanoMuseHands the same
+    /// way as the runner path, so the model sees one list whichever path is chosen.
+    static func look() -> String {
+        let result = readElements()
+        if let elements = result.elements { return format(elements) }
+        return "Hands look failed: " + (result.error ?? "the automation session could not read the screen. Check UI Automation and Automation Mode.")
+    }
+
+    /// A fingerprint of what the screen shows, to tell whether an action changed it.
+    static func fingerprint(_ elements: [NanoMuseHands.Element]) -> String {
+        elements.prefix(NanoMuseHands.maxElements).map { element in
+            [element.type, element.label, element.value, element.identifier,
+             String(Int(element.frameX.rounded())), String(Int(element.frameY.rounded())),
+             String(Int(element.frameW.rounded())), String(Int(element.frameH.rounded())),
+             element.enabled ? "1" : "0", element.selected ? "1" : "0"].joined(separator: "|")
+        }.joined(separator: "\n")
+    }
+
+    /// Reads the screen after an action once the user interface has stopped changing: waits
+    /// for the elements to differ from `before` (when given), then for two equal reads a
+    /// short moment apart. Never blocks longer than changeTimeout + settleTimeout.
+    static func settled(before: String?, changeTimeout: TimeInterval = 0.9, settleTimeout: TimeInterval = 0.6) -> (elements: [NanoMuseHands.Element]?, error: String?) {
+        let started = Date()
+        var last: [NanoMuseHands.Element]? = nil
+        var lastFingerprint: String? = nil
+        var stableSince: Date? = nil
+        Thread.sleep(forTimeInterval: 0.1)
+        while true {
+            let result = readElements()
+            guard let elements = result.elements else { return (last, result.error) }
+            let fingerprint = fingerprint(elements)
+            let now = Date()
+            if before == nil || fingerprint != before {
+                if fingerprint == lastFingerprint {
+                    if stableSince == nil { stableSince = now }
+                    if now.timeIntervalSince(stableSince ?? now) >= 0.14 { return (elements, nil) }
+                } else {
+                    lastFingerprint = fingerprint
+                    stableSince = now
+                }
+            }
+            last = elements
+            if now.timeIntervalSince(started) >= changeTimeout + settleTimeout { return (last, nil) }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
     }
 
     /// WDA's XML uses <XCUIElementTypeButton label="..." value="..." x="..." .../>.

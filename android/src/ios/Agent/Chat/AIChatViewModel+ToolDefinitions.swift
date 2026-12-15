@@ -218,7 +218,7 @@ extension AIChatViewModel {
             // tools are always offered; the owner sets up automation in Settings, Hands.
             tools.append(AgentToolDefinition(
                 name: "hands_look",
-                description: "Read the screen of the whole iPhone, whichever app is in front (not only nanoMuse): a numbered list of the foreground app's accessibility elements with labels, values and positions. Use the number with hands_do(tap: n).",
+                description: "Read the screen of the whole iPhone, whichever app is in front (not only nanoMuse): a numbered list of the foreground app's accessibility elements with labels, values and positions. Use the number with hands_do(tap: \"7\"). hands_do already returns the resulting screen after every action, so call hands_look only when you need a fresh read (before the first action, or after something changed on its own).",
                 parameters: [
                     "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this call does, shown to the user. Use the same language as the user."),
                 ],
@@ -227,12 +227,13 @@ extension AIChatViewModel {
             ))
             tools.append(AgentToolDefinition(
                 name: "hands_do",
-                description: "Act on the iPhone's foreground app, in any app on screen: tap, longpress or doubletap by hands_look number or [x, y], type text, press a key, swipe a direction, launch a bundle id, press a device button or wait. Look again after acting to see the result. Example: hands_do(tap: \"7\") taps element 7 from the last hands_look; hands_do(type: \"hello\") types into the focused field; hands_do(longpress: \"7\") opens the press-and-hold menu (text selection: Select All, Copy).",
+                description: "Act on the iPhone's foreground app, in any app on screen, and get the resulting screen back in the same call. Targets (tap, longpress, doubletap) accept the hands_look number as text (tap: \"7\"), an [x, y] point (\"[120, 240]\"), or the element's own text when it is unique (tap: \"Copy\", tap: \"全选\"). Put a predictable sequence in one call with steps, e.g. steps: '[{\"tap\":\"7\"},{\"type\":\"hello\"}]' taps a field and types, or '[{\"tap\":\"Select All\"},{\"tap\":\"Copy\"}]'. The call stops at the first failed step and returns the screen after its actions, so decide the next step from that screen without calling hands_look in between. An ambiguous text target is reported, never guessed.",
                 parameters: [
                     "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this call does, shown to the user. Use the same language as the user."),
-                    "tap": AgentToolParam(type: .string, description: "Element number from hands_look as text, e.g. 7 or \"[7]\", or an [x, y] point as text, e.g. \"[120, 240]\"."),
-                    "longpress": AgentToolParam(type: .string, description: "Element number from hands_look as text, or an [x, y] point as text, to press and hold for about a second: opens the press-and-hold menu (Select All, Copy, paste)."),
-                    "doubletap": AgentToolParam(type: .string, description: "Element number from hands_look as text, or an [x, y] point as text, to double-tap: selects a word in editable text."),
+                    "steps": AgentToolParam(type: .string, description: "Optional JSON array of action objects to run in order in this single call, e.g. '[{\"tap\":\"7\"},{\"type\":\"hello\"}]' or '[{\"tap\":\"Select All\"},{\"tap\":\"Copy\"}]'. Each object uses the same keys as this call (tap, longpress, doubletap, type, key, swipe, launch, button, wait)."),
+                    "tap": AgentToolParam(type: .string, description: "Element number from hands_look as text, e.g. 7 or \"[7]\"; an [x, y] point as text, e.g. \"[120, 240]\"; or the element's text when it matches exactly one element, e.g. \"Copy\"."),
+                    "longpress": AgentToolParam(type: .string, description: "Element number, [x, y] point, or element text, as text, to press and hold for about a second: opens the press-and-hold menu (Select All, Copy, paste)."),
+                    "doubletap": AgentToolParam(type: .string, description: "Element number, [x, y] point, or element text, as text, to double-tap: selects a word in editable text."),
                     "type": AgentToolParam(type: .string, description: "Text to type into the focused field."),
                     "key": AgentToolParam(type: .string, description: "Key to press: return, delete, tab, space or escape."),
                     "swipe": AgentToolParam(type: .string, description: "Direction to swipe: up, down, left or right."),
@@ -241,7 +242,7 @@ extension AIChatViewModel {
                     "wait": AgentToolParam(type: .integer, description: "Milliseconds to wait before the next action."),
                 ],
                 required: ["tool_title"],
-                propertyOrdering: ["tool_title", "tap", "longpress", "doubletap", "type", "key", "swipe", "launch", "button", "wait"]
+                propertyOrdering: ["tool_title", "steps", "tap", "longpress", "doubletap", "type", "key", "swipe", "launch", "button", "wait"]
             ))
         }
 

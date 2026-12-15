@@ -98,73 +98,152 @@ extension NanoMuseHands {
         if let why = await NanoMuseHandsAutoSession.shared.ensureReady() {
             return "Hands action failed: " + why
         }
-        var actions: [String] = []
-        if let tap = object["tap"] {
-            let resolved = await resolvePoint(tap, action: "tap")
-            if let why = resolved.error { return why }
-            guard let point = resolved.point else { return "Hands action failed: tap needs a valid point." }
-            let x = point.x, y = point.y
-            actions.append(await NanoMuseHandsWorker.run {
-                NanoMuseInProcessHands.tap(x, y)
-            })
+        // steps (a JSON array, as text or array) runs a sequence in this one call; otherwise
+        // this object is the one step. Every call returns the screen after its actions.
+        let list: [[String: Any]]
+        if let raw = object["steps"] {
+            var parsed = raw as? [[String: Any]]
+            if parsed == nil, let text = raw as? String {
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let bytes = trimmed.data(using: .utf8),
+                   let json = try? JSONSerialization.jsonObject(with: bytes) {
+                    parsed = json as? [[String: Any]]
+                }
+            }
+            guard let steps = parsed, !steps.isEmpty else {
+                return "Hands action failed: steps must be a non-empty JSON array of action objects, for example '[{\"tap\":\"7\"},{\"type\":\"hello\"}]'."
+            }
+            list = steps
+        } else {
+            list = [object]
         }
-        if let hold = object["longpress"] {
-            let resolved = await resolvePoint(hold, action: "longpress")
-            if let why = resolved.error { return why }
-            guard let point = resolved.point else { return "Hands action failed: longpress needs a valid point." }
-            let x = point.x, y = point.y
-            actions.append(await NanoMuseHandsWorker.run {
-                NanoMuseInProcessHands.longPress(x, y)
-            })
+        guard let encoded = try? JSONSerialization.data(withJSONObject: list),
+              let json = String(data: encoded, encoding: .utf8) else {
+            return "Hands action failed: the steps could not be read."
         }
-        if let double = object["doubletap"] {
-            let resolved = await resolvePoint(double, action: "doubletap")
-            if let why = resolved.error { return why }
-            guard let point = resolved.point else { return "Hands action failed: doubletap needs a valid point." }
-            let x = point.x, y = point.y
-            actions.append(await NanoMuseHandsWorker.run {
-                NanoMuseInProcessHands.doubleTap(x, y)
-            })
+        return await NanoMuseHandsWorker.run {
+            NanoMuseHands.runSteps(stepsJson: json)
         }
-        if let text = object["type"] as? String {
-            let value = text
-            actions.append(await NanoMuseHandsWorker.run {
-                NanoMuseInProcessHands.type(value)
-            })
+    }
+
+    /// Runs all steps of one hands_do call on the large-stack worker thread, settles after
+    /// every acting step and returns the summary plus the resulting screen, so the model acts
+    /// from that screen directly instead of spending a round trip on hands_look.
+    private static func runSteps(stepsJson: String) -> String {
+        guard let data = stepsJson.data(using: .utf8),
+              let steps = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]],
+              !steps.isEmpty else {
+            return "Hands action failed: the step list is empty or not valid JSON."
         }
-        if let key = object["key"] as? String {
-            let value = keyText(key)
-            actions.append(await NanoMuseHandsWorker.run {
-                NanoMuseInProcessHands.type(value)
-            })
+        let initial = NanoMuseInProcessHands.readElements()
+        guard var current = initial.elements else {
+            return "Hands action failed: " + (initial.error ?? "the automation session could not read the screen.")
         }
-        if let swipe = object["swipe"] {
-            let direction = swipeDirection(swipe)
-            actions.append(await NanoMuseHandsWorker.run {
-                NanoMuseInProcessHands.swipe(direction)
-            })
+        let baseline = NanoMuseInProcessHands.fingerprint(current)
+        var performed: [String] = []
+        var failure: String? = nil
+        var failureStep: Int? = nil
+        var sawAction = false
+
+        /// Reads the screen after an action until it stops changing (pokis post-action
+        /// observation): the next step and the model both see the settled result.
+        func settle(long: Bool) {
+            let before = NanoMuseInProcessHands.fingerprint(current)
+            let result = NanoMuseInProcessHands.settled(before: before,
+                changeTimeout: long ? 2.0 : 0.9, settleTimeout: long ? 1.2 : 0.6)
+            if let elements = result.elements { current = elements }
         }
-        if let launch = object["launch"] as? String {
-            let value = launch
-            actions.append(await NanoMuseHandsWorker.run {
-                NanoMuseInProcessHands.launch(value)
-            })
+        /// Reads the screen now and resolves a number, point or text to coordinates.
+        func aim(_ spec: Any, _ action: String) -> (point: (x: Double, y: Double)?, error: String?) {
+            let read = NanoMuseInProcessHands.readElements()
+            guard let elements = read.elements else {
+                return (nil, read.error ?? "the screen could not be read")
+            }
+            current = elements
+            return targetPoint(spec, action: action, on: elements)
         }
-        if let button = object["button"] as? String {
-            let value = button
-            actions.append(await NanoMuseHandsWorker.run {
-                NanoMuseInProcessHands.press(value)
-            })
+
+        for (index, step) in steps.enumerated() {
+            let marker = steps.count > 1 ? "[" + String(index + 1) + "/" + String(steps.count) + "] " : ""
+            var details: [String] = []
+            var stepError: String? = nil
+
+            func take(_ outcome: String, long: Bool) {
+                if outcome.hasPrefix("Hands action failed") { stepError = outcome; return }
+                details.append(outcome)
+                sawAction = true
+                settle(long: long)
+            }
+
+            if let tap = step["tap"] {
+                let resolved = aim(tap, "tap")
+                if let why = resolved.error { stepError = why }
+                else if let point = resolved.point {
+                    take(NanoMuseInProcessHands.tap(point.x, point.y), long: false)
+                }
+            }
+            if stepError == nil, let hold = step["longpress"] {
+                let resolved = aim(hold, "longpress")
+                if let why = resolved.error { stepError = why }
+                else if let point = resolved.point {
+                    take(NanoMuseInProcessHands.longPress(point.x, point.y), long: true)
+                }
+            }
+            if stepError == nil, let double = step["doubletap"] {
+                let resolved = aim(double, "doubletap")
+                if let why = resolved.error { stepError = why }
+                else if let point = resolved.point {
+                    take(NanoMuseInProcessHands.doubleTap(point.x, point.y), long: false)
+                }
+            }
+            if stepError == nil, let text = step["type"] as? String {
+                take(NanoMuseInProcessHands.type(text), long: false)
+            }
+            if stepError == nil, let key = step["key"] as? String {
+                take(NanoMuseInProcessHands.type(keyText(key)), long: false)
+            }
+            if stepError == nil, let swipe = step["swipe"] {
+                take(NanoMuseInProcessHands.swipe(swipeDirection(swipe)), long: true)
+            }
+            if stepError == nil, let launch = step["launch"] as? String {
+                take(NanoMuseInProcessHands.launch(launch), long: true)
+            }
+            if stepError == nil, let button = step["button"] as? String {
+                take(NanoMuseInProcessHands.press(button), long: true)
+            }
+            if stepError == nil, let rawWait = step["wait"], let wait = numberValue(rawWait), wait.isFinite {
+                let ms = max(0, min(Int(wait.rounded()), 10_000))
+                if ms > 0 { Thread.sleep(forTimeInterval: Double(ms) / 1000.0) }
+                details.append("waited " + String(ms) + " ms")
+            }
+            if let why = stepError {
+                failure = why
+                failureStep = index + 1
+                break
+            }
+            if details.isEmpty {
+                failure = "Hands action failed: step " + String(index + 1) + " has no action. Use tap, longpress, doubletap, type, key, swipe, launch, button or wait."
+                failureStep = index + 1
+                break
+            }
+            performed.append(marker + details.joined(separator: "; "))
         }
-        if let rawWait = object["wait"], let wait = numberValue(rawWait), wait.isFinite {
-            let ms = max(0, min(Int(wait.rounded()), 10_000))
-            if ms > 0 { try? await Task.sleep(nanoseconds: UInt64(ms) * 1_000_000) }
-            actions.append("waited " + String(ms) + " ms")
+
+        var lines: [String] = []
+        if let why = failure {
+            lines.append(why.hasPrefix("Hands action failed") ? why : "Hands action failed: " + why)
+            if !performed.isEmpty { lines.append("Steps that ran: " + performed.joined(separator: " -> ")) }
+            if let number = failureStep { lines.append("Stopped at step " + String(number) + " of " + String(steps.count) + ".") }
+            if let after = NanoMuseInProcessHands.readElements().elements { current = after }
+        } else {
+            lines.append("Hands did: " + performed.joined(separator: " -> "))
+            if sawAction, NanoMuseInProcessHands.fingerprint(current) == baseline {
+                lines.append("No visible change on screen after these actions; check the target or the app's response.")
+            }
+            lines.append("Act from this screen directly; call hands_look only when you need a fresh read.")
         }
-        guard !actions.isEmpty else {
-            return "Hands action failed: no action given. Use tap, longpress, doubletap, type, key, swipe, launch, button or wait."
-        }
-        return "Hands did: " + actions.joined(separator: "; ") + ". Call hands_look to see the result."
+        lines.append(NanoMuseInProcessHands.format(current))
+        return lines.joined(separator: "\n")
     }
 
     private static func swipeDirection(_ spec: Any) -> String {
@@ -175,26 +254,56 @@ extension NanoMuseHands {
         return "up"
     }
 
-    /// Resolves a hands_look element number or an [x, y] point (either as a model sends them,
-    /// number or text) to screen coordinates, or the sentence to give the model.
-    private static func resolvePoint(_ spec: Any, action: String) async -> (point: (x: Double, y: Double)?, error: String?) {
-        guard let target = tapTarget(spec) else {
-            return (nil, "Hands action failed: " + action + " needs an element number from hands_look (for example \"7\") or an [x, y] point (for example \"[120, 240]\"); got " + String(describing: spec) + ".")
-        }
-        if let number = target.number {
-            let tree = await NanoMuseHandsWorker.run {
-                NanoMuseInProcessHands.look()
+    /// Resolves one target of tap/longpress/doubletap to screen coordinates: an element number
+    /// (as a model sends it, number or text), an [x, y] point, an object with x/y or index,
+    /// or a text to find on the screen (exactly one element whose label, value or identifier
+    /// matches, else the one substring match). Returns the sentence to give the model on error.
+    private static func targetPoint(_ spec: Any, action: String, on elements: [NanoMuseHands.Element]) -> (point: (x: Double, y: Double)?, error: String?) {
+        if let target = tapTarget(spec) {
+            if let number = target.number {
+                guard number <= elements.count else {
+                    return (nil, "Hands action failed: no element numbered " + String(number) + "; read the screen again (hands_look) and use a number from it.")
+                }
+                let element = elements[number - 1]
+                return ((element.centreX, element.centreY), nil)
             }
-            let elements = parseLines(tree)
-            guard number <= elements.count else {
-                return (nil, "Hands action failed: no element numbered " + String(number) + "; call hands_look first.")
+            guard let x = target.x, let y = target.y else {
+                return (nil, "Hands action failed: " + action + " needs a valid point.")
             }
-            return ((elements[number - 1].x, elements[number - 1].y), nil)
+            return ((x, y), nil)
         }
-        guard let x = target.x, let y = target.y else {
-            return (nil, "Hands action failed: " + action + " needs a valid point.")
+        let query: String
+        if let text = spec as? String {
+            query = text
+        } else if let object = spec as? [String: Any],
+                  let label = (object["label"] ?? object["text"] ?? object["name"]) as? String {
+            query = label
+        } else {
+            return (nil, "Hands action failed: " + action + " needs an element number from hands_look (for example \"7\"), an [x, y] point (for example \"[120, 240]\") or the element's text (for example \"Copy\"); got " + String(describing: spec) + ".")
         }
-        return ((x, y), nil)
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return (nil, "Hands action failed: " + action + " needs a non-empty text to find.")
+        }
+        let shown = Array(elements.prefix(maxElements))
+        let lowered = trimmed.lowercased()
+        func words(_ element: NanoMuseHands.Element) -> [String] {
+            [element.label, element.value, element.identifier]
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+                .filter { !$0.isEmpty }
+        }
+        let exact = shown.enumerated().filter { pair in words(pair.element).contains(lowered) }
+        let partial = shown.enumerated().filter { pair in words(pair.element).contains { $0.contains(lowered) } }
+        let hits = exact.isEmpty ? partial : exact
+        guard !hits.isEmpty else {
+            return (nil, "Hands action failed: nothing on screen matches \"" + trimmed + "\". Check the screen (hands_look) or use an element number.")
+        }
+        guard hits.count == 1 else {
+            let choices = hits.prefix(6).map { String($0.offset + 1) + ": " + $0.element.text }.joined(separator: " | ")
+            return (nil, "Hands action failed: \"" + trimmed + "\" matches " + String(hits.count) + " elements (" + choices + "). Use the element number instead.")
+        }
+        let hit = hits[0]
+        return ((hit.element.centreX, hit.element.centreY), nil)
     }
 
     /// Reads the shapes a model sends for a string-typed tap: 7, "7", "7.0", [120, 240],
@@ -255,19 +364,6 @@ extension NanoMuseHands {
             return Double(text.trimmingCharacters(in: .whitespacesAndNewlines))
         }
         return nil
-    }
-
-    /// Read the [x,y] pair that look appends to each numbered line, for numbered taps.
-    private static func parseLines(_ text: String) -> [(x: Double, y: Double)] {
-        var result: [(x: Double, y: Double)] = []
-        for line in text.split(separator: "\n") {
-            guard line.contains("]"), let open = line.lastIndex(of: "["),
-                  let close = line.lastIndex(of: "]"), open < close else { continue }
-            let parts = String(line[line.index(after: open)..<close]).split(separator: ",")
-            guard parts.count >= 2, let x = Double(parts[0]), let y = Double(parts[1]) else { continue }
-            result.append((x, y))
-        }
-        return result
     }
 
 }

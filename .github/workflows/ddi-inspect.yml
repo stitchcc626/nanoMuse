@@ -21,7 +21,11 @@ jobs:
           out = []
           while data:
               o = zlib.decompressobj()
-              out.append(o.decompress(data))
+              try:
+                  out.append(o.decompress(data))
+              except zlib.error as error:
+                  print('trailing data after', len(out), 'streams:', error)
+                  break
               if not o.eof:
                   break
               data = o.unused_data

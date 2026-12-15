@@ -227,10 +227,12 @@ extension AIChatViewModel {
             ))
             tools.append(AgentToolDefinition(
                 name: "hands_do",
-                description: "Act on the iPhone's foreground app, in any app on screen: tap by hands_look number or [x, y], type text, press a key, swipe a direction, launch a bundle id, press a device button or wait. Look again after acting to see the result.",
+                description: "Act on the iPhone's foreground app, in any app on screen: tap, longpress or doubletap by hands_look number or [x, y], type text, press a key, swipe a direction, launch a bundle id, press a device button or wait. Look again after acting to see the result. Example: hands_do(tap: \"7\") taps element 7 from the last hands_look; hands_do(type: \"hello\") types into the focused field; hands_do(longpress: \"7\") opens the press-and-hold menu (text selection: Select All, Copy).",
                 parameters: [
                     "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this call does, shown to the user. Use the same language as the user."),
-                    "tap": AgentToolParam(type: .string, description: "Element number from hands_look, or an [x, y] point."),
+                    "tap": AgentToolParam(type: .string, description: "Element number from hands_look as text, e.g. 7 or \"[7]\", or an [x, y] point as text, e.g. \"[120, 240]\"."),
+                    "longpress": AgentToolParam(type: .string, description: "Element number from hands_look as text, or an [x, y] point as text, to press and hold for about a second: opens the press-and-hold menu (Select All, Copy, paste)."),
+                    "doubletap": AgentToolParam(type: .string, description: "Element number from hands_look as text, or an [x, y] point as text, to double-tap: selects a word in editable text."),
                     "type": AgentToolParam(type: .string, description: "Text to type into the focused field."),
                     "key": AgentToolParam(type: .string, description: "Key to press: return, delete, tab, space or escape."),
                     "swipe": AgentToolParam(type: .string, description: "Direction to swipe: up, down, left or right."),
@@ -239,7 +241,7 @@ extension AIChatViewModel {
                     "wait": AgentToolParam(type: .integer, description: "Milliseconds to wait before the next action."),
                 ],
                 required: ["tool_title"],
-                propertyOrdering: ["tool_title", "tap", "type", "key", "swipe", "launch", "button", "wait"]
+                propertyOrdering: ["tool_title", "tap", "longpress", "doubletap", "type", "key", "swipe", "launch", "button", "wait"]
             ))
         }
 

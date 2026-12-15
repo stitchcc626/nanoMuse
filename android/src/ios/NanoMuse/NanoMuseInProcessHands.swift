@@ -145,6 +145,40 @@ enum NanoMuseInProcessHands {
             : "Hands action failed: tap may not have reached the app: " + (outcome.code ?? "no reply")
     }
 
+    /// Press and hold at a point for about a second: opens the press-and-hold menu (text
+    /// selection: Select All, Copy; app context menus).
+    static func longPress(_ x: Double, _ y: Double, hold: Double = 1.0) -> String {
+        let start = PKTouchPoint.at(CGPoint(x: x, y: y), offset: 0)
+        let end = PKTouchPoint.at(CGPoint(x: x, y: y), offset: max(0.3, min(hold, 3.0)))
+        let outcome = inProcessQueue.sync { () -> PKOutcome in
+            _ = PKInProcess.shared().prepare()
+            return PKInProcess.shared().touch([[start, end]], timeout: 10)
+        }
+        return outcome.delivery == .sent
+            ? "long-pressed [" + String(Int(x)) + "," + String(Int(y)) + "]"
+            : "Hands action failed: long press may not have reached the app: " + (outcome.code ?? "no reply")
+    }
+
+    /// Two quick taps at a point: selects a word in editable text.
+    static func doubleTap(_ x: Double, _ y: Double) -> String {
+        let point = PKTouchPoint.at(CGPoint(x: x, y: y), offset: 0)
+        let first = inProcessQueue.sync { () -> PKOutcome in
+            _ = PKInProcess.shared().prepare()
+            return PKInProcess.shared().touch([[point]], timeout: 10)
+        }
+        guard first.delivery == .sent else {
+            return "Hands action failed: double tap may not have reached the app: " + (first.code ?? "no reply")
+        }
+        Thread.sleep(forTimeInterval: 0.12)
+        let second = inProcessQueue.sync { () -> PKOutcome in
+            _ = PKInProcess.shared().prepare()
+            return PKInProcess.shared().touch([[point]], timeout: 10)
+        }
+        return second.delivery == .sent
+            ? "double-tapped [" + String(Int(x)) + "," + String(Int(y)) + "]"
+            : "Hands action failed: double tap may not have reached the app: " + (second.code ?? "no reply")
+    }
+
     static func type(_ text: String) -> String {
         let outcome = inProcessQueue.sync { () -> PKOutcome in
             _ = PKInProcess.shared().prepare()

@@ -100,26 +100,30 @@ extension NanoMuseHands {
         }
         var actions: [String] = []
         if let tap = object["tap"] {
-            var x = 0.0, y = 0.0
-            if let number = tap as? Int, number >= 1 {
-                let tree = await NanoMuseHandsWorker.run {
-                    NanoMuseInProcessHands.look()
-                }
-                let elements = parseLines(tree)
-                guard number <= elements.count else {
-                    return "Hands action failed: no element numbered " + String(number) + "; call hands_look first."
-                }
-                x = elements[number - 1].x
-                y = elements[number - 1].y
-            } else if let array = tap as? [Any], array.count >= 2,
-                      let a = array[0] as? Double ?? (array[0] as? Int).map(Double.init),
-                      let b = array[1] as? Double ?? (array[1] as? Int).map(Double.init) {
-                x = a; y = b
-            } else {
-                return "Hands action failed: tap needs a number from hands_look or [x, y]."
-            }
+            let resolved = await resolvePoint(tap, action: "tap")
+            if let why = resolved.error { return why }
+            guard let point = resolved.point else { return "Hands action failed: tap needs a valid point." }
+            let x = point.x, y = point.y
             actions.append(await NanoMuseHandsWorker.run {
                 NanoMuseInProcessHands.tap(x, y)
+            })
+        }
+        if let hold = object["longpress"] {
+            let resolved = await resolvePoint(hold, action: "longpress")
+            if let why = resolved.error { return why }
+            guard let point = resolved.point else { return "Hands action failed: longpress needs a valid point." }
+            let x = point.x, y = point.y
+            actions.append(await NanoMuseHandsWorker.run {
+                NanoMuseInProcessHands.longPress(x, y)
+            })
+        }
+        if let double = object["doubletap"] {
+            let resolved = await resolvePoint(double, action: "doubletap")
+            if let why = resolved.error { return why }
+            guard let point = resolved.point else { return "Hands action failed: doubletap needs a valid point." }
+            let x = point.x, y = point.y
+            actions.append(await NanoMuseHandsWorker.run {
+                NanoMuseInProcessHands.doubleTap(x, y)
             })
         }
         if let text = object["type"] as? String {
@@ -152,13 +156,13 @@ extension NanoMuseHands {
                 NanoMuseInProcessHands.press(value)
             })
         }
-        if let wait = object["wait"] as? Int {
-            let ms = max(0, min(wait, 10_000))
+        if let rawWait = object["wait"], let wait = numberValue(rawWait), wait.isFinite {
+            let ms = max(0, min(Int(wait.rounded()), 10_000))
             if ms > 0 { try? await Task.sleep(nanoseconds: UInt64(ms) * 1_000_000) }
             actions.append("waited " + String(ms) + " ms")
         }
         guard !actions.isEmpty else {
-            return "Hands action failed: no action given. Use tap, type, key, swipe, launch, button or wait."
+            return "Hands action failed: no action given. Use tap, longpress, doubletap, type, key, swipe, launch, button or wait."
         }
         return "Hands did: " + actions.joined(separator: "; ") + ". Call hands_look to see the result."
     }
@@ -169,6 +173,88 @@ extension NanoMuseHands {
             return object["direction"] as? String ?? object["in"] as? String ?? "up"
         }
         return "up"
+    }
+
+    /// Resolves a hands_look element number or an [x, y] point (either as a model sends them,
+    /// number or text) to screen coordinates, or the sentence to give the model.
+    private static func resolvePoint(_ spec: Any, action: String) async -> (point: (x: Double, y: Double)?, error: String?) {
+        guard let target = tapTarget(spec) else {
+            return (nil, "Hands action failed: " + action + " needs an element number from hands_look (for example \"7\") or an [x, y] point (for example \"[120, 240]\"); got " + String(describing: spec) + ".")
+        }
+        if let number = target.number {
+            let tree = await NanoMuseHandsWorker.run {
+                NanoMuseInProcessHands.look()
+            }
+            let elements = parseLines(tree)
+            guard number <= elements.count else {
+                return (nil, "Hands action failed: no element numbered " + String(number) + "; call hands_look first.")
+            }
+            return ((elements[number - 1].x, elements[number - 1].y), nil)
+        }
+        guard let x = target.x, let y = target.y else {
+            return (nil, "Hands action failed: " + action + " needs a valid point.")
+        }
+        return ((x, y), nil)
+    }
+
+    /// Reads the shapes a model sends for a string-typed tap: 7, "7", "7.0", [120, 240],
+    /// "[120, 240]", "120,240", {"x": 120, "y": 240} or {"index": 7}. The tool schema declares
+    /// tap as a string, so the JSON arrives as text far more often than as a number.
+    private static func tapTarget(_ spec: Any) -> (number: Int?, x: Double?, y: Double?)? {
+        if let value = numberValue(spec) {
+            guard value.isFinite, value >= 1, value == value.rounded() else { return nil }
+            return (Int(value), nil, nil)
+        }
+        if let text = spec as? String {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let value = Double(trimmed), value.isFinite, value >= 1, value == value.rounded() {
+                return (Int(value), nil, nil)
+            }
+            let body = trimmed.trimmingCharacters(in: CharacterSet(charactersIn: "[]() "))
+            let parts = body.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == " " || $0 == "\t" }).map(String.init)
+            if parts.count == 2, let a = Double(parts[0]), let b = Double(parts[1]), a.isFinite, b.isFinite {
+                return (nil, a, b)
+            }
+            if trimmed.hasPrefix("[") || trimmed.hasPrefix("{") || trimmed.hasPrefix("\"") {
+                if let data = trimmed.data(using: .utf8),
+                   let parsed = try? JSONSerialization.jsonObject(with: data) {
+                    return tapTarget(parsed)
+                }
+            }
+            return nil
+        }
+        if let array = spec as? [Any] {
+            if array.count >= 2, let a = numberValue(array[0]), let b = numberValue(array[1]),
+               a.isFinite, b.isFinite {
+                return (nil, a, b)
+            }
+            if array.count == 1, let value = numberValue(array[0]), value.isFinite, value >= 1,
+               value == value.rounded() {
+                return (Int(value), nil, nil)
+            }
+            return nil
+        }
+        if let object = spec as? [String: Any] {
+            if let raw = object["index"] ?? object["number"] ?? object["element"] ?? object["id"],
+               let value = numberValue(raw), value.isFinite, value >= 1, value == value.rounded() {
+                return (Int(value), nil, nil)
+            }
+            if let rawX = object["x"], let rawY = object["y"],
+               let a = numberValue(rawX), let b = numberValue(rawY), a.isFinite, b.isFinite {
+                return (nil, a, b)
+            }
+        }
+        return nil
+    }
+
+    private static func numberValue(_ spec: Any) -> Double? {
+        if let number = spec as? NSNumber { return number.doubleValue }
+        if let value = spec as? Double { return value }
+        if let value = spec as? Int { return Double(value) }
+        if let text = spec as? String {
+            return Double(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        return nil
     }
 
     /// Read the [x,y] pair that look appends to each numbered line, for numbered taps.

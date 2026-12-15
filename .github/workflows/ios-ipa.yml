@@ -142,6 +142,46 @@ jobs:
           path: android/src/ios/build/archive.log
           if-no-files-found: ignore
 
+      - name: Put lib_TestingInterop in the app Frameworks (XCTestCore's @rpath dependency)
+        run: |
+          set -euo pipefail
+          APP="$(find "$RUNNER_TEMP/Minis.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -1)"
+          d="$RUNNER_TEMP/ddi-interop"
+          mkdir -p "$d"
+          base="https://raw.githubusercontent.com/doronz88/DeveloperDiskImage/main/PersonalizedImages/Xcode_iOS_DDI_Cryptex"
+          curl -fsSL "$base/Image.dmg" -o "$d/Image.dmg"
+          python3 - "$d" <<'PY'
+          import zlib, os, sys, struct
+          d = sys.argv[1]
+          data = open(os.path.join(d, 'Image.dmg'), 'rb').read()
+          out = []
+          while data:
+              o = zlib.decompressobj()
+              try:
+                  out.append(o.decompress(data))
+              except zlib.error:
+                  break
+              if not o.eof:
+                  break
+              data = o.unused_data
+              if len(data) < 4:
+                  break
+          img = b''.join(out)
+          block_size = struct.unpack_from('<I', img, 36)[0]
+          block_count = struct.unpack_from('<Q', img, 40)[0]
+          expected = block_size * block_count
+          if len(img) < expected:
+              img += b'\0' * (expected - len(img))
+          open(os.path.join(d, 'Image.raw'), 'wb').write(img)
+          print('raw image', len(img))
+          PY
+          dev="$(hdiutil attach -nobrowse -readonly -noverify -imagekey diskimage-class=CRawDiskImage "$d/Image.raw" | awk '/\/Volumes\//{print $NF}' | head -1)"
+          echo "mounted: $dev"
+          mkdir -p "$APP/Frameworks"
+          cp "$dev/usr/lib/lib_TestingInterop.dylib" "$APP/Frameworks/lib_TestingInterop.dylib"
+          ls -la "$APP/Frameworks"
+          hdiutil detach "$dev" -quiet || true
+
       - name: Package the IPA
         run: |
           set -euo pipefail

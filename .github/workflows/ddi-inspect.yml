@@ -15,7 +15,7 @@ jobs:
             curl -fsSL "$base/$f" -o "$RUNNER_TEMP/ddi/$f"
           done
           python3 - "$RUNNER_TEMP/ddi" <<'PY'
-          import zlib, os, sys
+          import zlib, os, sys, struct
           d = sys.argv[1]
           data = open(os.path.join(d, 'Image.dmg'), 'rb').read()
           out = []
@@ -32,16 +32,20 @@ jobs:
               if len(data) < 4:
                   break
           img = b''.join(out)
+          block_size = struct.unpack_from('<I', img, 36)[0]
+          block_count = struct.unpack_from('<Q', img, 40)[0]
+          expected = block_size * block_count
+          print('raw bytes', len(img), 'block_size', block_size, 'block_count', block_count, 'expected', expected)
+          if len(img) < expected:
+              img += b'\0' * (expected - len(img))
+              print('padded to', len(img))
           open(os.path.join(d, 'Image.raw'), 'wb').write(img)
-          print('raw bytes', len(img), img[:64])
           PY
           ls -la "$RUNNER_TEMP/ddi"
       - name: Attach the image and list the developer files
         run: |
           set -uo pipefail
           raw="$RUNNER_TEMP/ddi/Image.raw"
-          echo '--- hdiutil imageinfo ---'
-          hdiutil imageinfo "$raw" 2>&1 | head -40 || true
           echo '--- attach raw ---'
           hdiutil attach -nobrowse -readonly -noverify -imagekey diskimage-class=CRawDiskImage "$raw" 2>&1 || true
           echo '--- volumes ---'

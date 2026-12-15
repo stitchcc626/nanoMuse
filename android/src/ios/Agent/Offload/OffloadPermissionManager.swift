@@ -314,7 +314,7 @@ final class OffloadPermissionManager: ObservableObject {
         let allowed = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             let request = PermissionRequest(
                 id: UUID().uuidString,
-                commandName: "switch to " + to,
+                commandName: to,
                 displayLabel: "Execution environment",
                 description: "The agent wants to switch from " + from + " to " + to + ".",
                 fullCommand: "",
